@@ -1,5 +1,7 @@
 import "./reader.css";
 import type { BlockSummary, HostToReader, PlaybackStatus } from "../../src/ui/messages";
+import type { WordTiming } from "../../src/tts/TtsProvider";
+import { Player } from "./player";
 
 const vscode = acquireVsCodeApi();
 const doc = document.getElementById("doc") as HTMLElement;
@@ -10,6 +12,7 @@ let blocks: BlockSummary[] = [];
 let status: PlaybackStatus = "idle";
 let activeBlockId: string | undefined;
 
+const player = new Player({ ended: onAudioEnded, error: onAudioError, word: onWord });
 const toolbar = buildToolbar();
 toolbarRoot.appendChild(toolbar.root);
 
@@ -33,10 +36,44 @@ function onHostMessage(event: MessageEvent<HostToReader>): void {
       toolbar.setStatus(status, message.provider);
       markActive(status === "idle" ? undefined : activeBlockId);
       return;
+    case "play":
+      toolbar.setMessage("");
+      player.play(message.blockId, message.audioUri, message.timings, message.rate);
+      toolbar.setRate(message.rate);
+      return;
+    case "preload":
+      player.preload(message.blockId, message.audioUri);
+      return;
+    case "player":
+      if (message.action === "pause") {
+        player.pause();
+      } else if (message.action === "resume") {
+        player.resume();
+      } else {
+        player.stop();
+      }
+      return;
+    case "rate":
+      player.setRate(message.rate);
+      toolbar.setRate(message.rate);
+      return;
     case "error":
       toolbar.setMessage(message.message);
       return;
   }
+}
+
+function onAudioEnded(blockId: string): void {
+  vscode.postMessage({ type: "ended", blockId });
+}
+
+function onAudioError(blockId: string, message: string): void {
+  vscode.postMessage({ type: "playbackError", blockId, message });
+}
+
+/** Word timings arrive with every block; word highlighting itself is Sprint 2 (E1-5). */
+function onWord(_blockId: string, _timing: WordTiming | undefined): void {
+  // Intentionally empty for Sprint 1.
 }
 
 function findSummary(id: string): BlockSummary | undefined {
@@ -153,6 +190,7 @@ interface Toolbar {
   root: HTMLElement;
   setStatus(status: PlaybackStatus, provider: string): void;
   setMessage(text: string): void;
+  setRate(rate: number): void;
 }
 
 /** Floating, draggable, debug-style toolbar (E2-2). */
@@ -221,12 +259,21 @@ function buildToolbar(): Toolbar {
   return {
     root,
     setStatus(newStatus: PlaybackStatus, provider: string): void {
-      play.textContent = newStatus === "playing" ? "⏸" : "▶";
-      voice.textContent = provider;
+      play.textContent = newStatus === "playing" || newStatus === "loading" ? "⏸" : "▶";
+      voice.textContent = newStatus === "loading" ? provider + " · loading…" : provider;
       root.classList.toggle("idle", newStatus === "idle");
     },
     setMessage(text: string): void {
       note.textContent = text;
+    },
+    setRate(rate: number): void {
+      let best = speed.options[0];
+      for (const option of Array.from(speed.options)) {
+        if (Math.abs(Number(option.value) - rate) < Math.abs(Number(best.value) - rate)) {
+          best = option;
+        }
+      }
+      speed.value = best.value;
     }
   };
 }

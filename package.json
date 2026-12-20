@@ -2,7 +2,7 @@
   "name": "markdown-read-aloud",
   "displayName": "Markdown Read Aloud",
   "description": "Click-to-read text-to-speech for Markdown, with plain-English reading of C# and XML code blocks.",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "publisher": "bencoden",
   "private": true,
   "license": "MIT",
@@ -333,6 +333,7 @@
     "typescript": "^5.7.2"
   },
   "dependencies": {
+    "msedge-tts": "2.1.1",
     "rehype-sanitize": "^6.0.0",
     "rehype-stringify": "^10.0.1",
     "remark-gfm": "^4.0.0",

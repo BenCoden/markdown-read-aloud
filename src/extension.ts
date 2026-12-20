@@ -5,6 +5,16 @@ import type { ReaderEvents } from "./ui/ReaderPanel";
 import { SettingsViewProvider } from "./ui/SettingsViewProvider";
 import { StatusBar } from "./ui/StatusBar";
 import type { BlockModel } from "./markdown/types";
+import type { ReadLevel } from "./speech/types";
+import type { PlannerOptions } from "./speech/SpeechPlanner";
+import type { WordTiming } from "./tts/TtsProvider";
+import { EdgeProvider, EDGE_OUTPUT_FORMAT } from "./tts/EdgeProvider";
+import { SynthesisService } from "./tts/SynthesisService";
+import type { VoiceChoice } from "./tts/SynthesisService";
+import { AudioCache } from "./cache/AudioCache";
+import { PlaybackController } from "./playback/PlaybackController";
+import type { PlaybackSink, PlaybackStatus } from "./playback/PlaybackController";
+import { ReaderSynthesizer } from "./playback/ReaderSynthesizer";
 
 /**
  * Composition root. Every service is constructed and wired by hand here and passed through
@@ -15,20 +25,58 @@ export function activate(context: vscode.ExtensionContext): void {
   const statusBar = new StatusBar();
   const settingsView = new SettingsViewProvider(context.extensionUri, settings);
   const cacheUri = vscode.Uri.joinPath(context.globalStorageUri, "cache");
+
+  const edge = new EdgeProvider();
+  const cache = new AudioCache(cacheUri.fsPath);
+  const synthesis = new SynthesisService(cache);
   const session = new SessionState();
-  const events = new ReaderEventHandler(session, statusBar);
+
+  function plannerOptions(): PlannerOptions {
+    const current = settings.read();
+    return {
+      pronunciation: current.pronunciation,
+      codeDefaultLevel: current.codeDefaultLevel,
+      codeOtherLanguages: current.codeOtherLanguages
+    };
+  }
+
+  function voiceChoice(): VoiceChoice {
+    return {
+      provider: edge,
+      voiceId: settings.read().edgeVoice,
+      modelId: "",
+      voiceSettings: {},
+      outputFormat: EDGE_OUTPUT_FORMAT
+    };
+  }
+
+  const synthesizer = new ReaderSynthesizer(synthesis, plannerOptions, voiceChoice);
+  const sink = new ReaderSink(statusBar, session);
+  const controller = new PlaybackController(synthesizer, sink, 2);
+  controller.setRate(settings.read().speed);
+  const events = new ReaderEventHandler(controller, session, settings);
+
+  function openReader(): ReaderPanel {
+    const reader = ReaderPanel.show(context.extensionUri, cacheUri, events);
+    void edge.warmUp(settings.read().edgeVoice);
+    return reader;
+  }
 
   context.subscriptions.push(statusBar);
   context.subscriptions.push(vscode.window.registerWebviewViewProvider(SettingsViewProvider.viewId, settingsView));
+  context.subscriptions.push({ dispose: disposeEdge });
 
-  registerCommand(context, "readAloud.openReader", function openReader(): void {
+  function disposeEdge(): void {
+    edge.dispose();
+  }
+
+  registerCommand(context, "readAloud.openReader", function openReaderCommand(): void {
     const editor = vscode.window.activeTextEditor;
     if (editor === undefined || editor.document.languageId !== "markdown") {
       void vscode.window.showWarningMessage("Open a Markdown file first.");
       return;
     }
-    const reader = ReaderPanel.show(context.extensionUri, cacheUri, events);
-    reader.load(fileName(editor.document.uri), editor.document.getText(), editor.document.uri);
+    openReader().load(fileName(editor.document.uri), editor.document.getText(), editor.document.uri);
   });
 
   registerCommand(context, "readAloud.readClipboard", async function readClipboard(): Promise<void> {
@@ -37,8 +85,9 @@ export function activate(context: vscode.ExtensionContext): void {
       void vscode.window.showWarningMessage("The clipboard is empty.");
       return;
     }
-    const reader = ReaderPanel.show(context.extensionUri, cacheUri, events);
+    const reader = openReader();
     reader.load("Clipboard", text);
+    session.autoStartFirst = true;
   });
 
   registerCommand(context, "readAloud.readSelection", function readSelection(): void {
@@ -47,21 +96,21 @@ export function activate(context: vscode.ExtensionContext): void {
       void vscode.window.showWarningMessage("Select some Markdown first.");
       return;
     }
-    const reader = ReaderPanel.show(context.extensionUri, cacheUri, events);
-    reader.load("Selection", editor.document.getText(editor.selection));
+    openReader().load("Selection", editor.document.getText(editor.selection));
+    session.autoStartFirst = true;
   });
 
   registerCommand(context, "readAloud.toggle", function toggle(): void {
-    events.onControl(session.status === "playing" ? "pause" : "resume");
+    void controller.toggle();
   });
   registerCommand(context, "readAloud.stop", function stop(): void {
-    events.onControl("stop");
+    controller.stop();
   });
   registerCommand(context, "readAloud.next", function next(): void {
-    events.onControl("next");
+    void controller.next();
   });
   registerCommand(context, "readAloud.previous", function previous(): void {
-    events.onControl("previous");
+    void controller.previous();
   });
 
   registerCommand(context, "readAloud.useElevenLabsForSession", async function useElevenLabs(): Promise<void> {
@@ -69,11 +118,7 @@ export function activate(context: vscode.ExtensionContext): void {
       void vscode.window.showWarningMessage("Add an ElevenLabs API key first (Read Aloud: Set ElevenLabs API Key).");
       return;
     }
-    session.elevenLabsEnabled = !session.elevenLabsEnabled;
-    statusBar.update(session.status, session.elevenLabsEnabled ? "ElevenLabs" : "Edge");
-    void vscode.window.showInformationMessage(
-      session.elevenLabsEnabled ? "ElevenLabs is on for this session." : "ElevenLabs is off. Using the free voice."
-    );
+    void vscode.window.showInformationMessage("ElevenLabs playback arrives in Sprint 3. The Edge voice is used for now.");
   });
 
   registerCommand(context, "readAloud.setElevenLabsKey", async function setKey(): Promise<void> {
@@ -97,16 +142,25 @@ export function activate(context: vscode.ExtensionContext): void {
       { modal: true },
       "Clear"
     );
-    if (choice === "Clear") {
-      void vscode.window.showInformationMessage("Audio cache arrives in Sprint 2.");
+    if (choice !== "Clear") {
+      return;
     }
+    controller.stop();
+    await cache.clear("edge");
+    await cache.clear("windows");
+    void vscode.window.showInformationMessage("Free-voice audio cache cleared.");
   });
 
   context.subscriptions.push(
     vscode.workspace.onDidChangeConfiguration(function onConfig(event: vscode.ConfigurationChangeEvent): void {
-      if (event.affectsConfiguration("readAloud")) {
-        void settingsView.refresh();
+      if (!event.affectsConfiguration("readAloud")) {
+        return;
       }
+      synthesizer.invalidate();
+      if (event.affectsConfiguration("readAloud.speed")) {
+        controller.setRate(settings.read().speed);
+      }
+      void settingsView.refresh();
     })
   );
 
@@ -118,59 +172,137 @@ export function activate(context: vscode.ExtensionContext): void {
       if (!settings.read().autoOpenReader) {
         return;
       }
-      const reader = ReaderPanel.show(context.extensionUri, cacheUri, events);
-      reader.load(fileName(editor.document.uri), editor.document.getText(), editor.document.uri);
+      openReader().load(fileName(editor.document.uri), editor.document.getText(), editor.document.uri);
     })
   );
 }
 
 export function deactivate(): void {
-  // Nothing to clean up beyond context.subscriptions.
+  // Disposables in context.subscriptions handle cleanup.
 }
 
 /** Per-session state. ElevenLabs is always off at startup. */
 class SessionState {
-  status: "idle" | "loading" | "playing" | "paused" = "idle";
   elevenLabsEnabled = false;
-  currentBlockId: string | undefined;
+  /** Set by Read Clipboard / Read Selection: start reading the first block as soon as it renders. */
+  autoStartFirst = false;
 }
 
-/** Routes Reader events. Playback is wired in Sprint 1; for now it tracks state only. */
-class ReaderEventHandler implements ReaderEvents {
+/** Forwards controller output to whichever Reader panel is open, and mirrors state in the status bar. */
+class ReaderSink implements PlaybackSink {
   constructor(
-    private readonly session: SessionState,
-    private readonly statusBar: StatusBar
+    private readonly statusBar: StatusBar,
+    private readonly session: SessionState
   ) {}
 
-  onClickBlock(block: BlockModel, forceElevenLabs: boolean): void {
-    this.session.currentBlockId = block.id;
-    this.session.status = "playing";
-    const provider = forceElevenLabs || this.session.elevenLabsEnabled ? "ElevenLabs" : "Edge";
-    this.statusBar.update("playing", provider);
-    ReaderPanel.active?.post({ type: "state", status: "playing", blockId: block.id, provider });
+  play(blockId: string, audioPath: string, mimeType: string, timings: WordTiming[], rate: number): void {
+    ReaderPanel.active?.play(blockId, audioPath, mimeType, timings, rate);
+  }
+
+  preload(blockId: string, audioPath: string, mimeType: string): void {
+    ReaderPanel.active?.preload(blockId, audioPath, mimeType);
+  }
+
+  pause(): void {
+    ReaderPanel.active?.pause();
+  }
+
+  resume(): void {
+    ReaderPanel.active?.resume();
+  }
+
+  stop(): void {
+    ReaderPanel.active?.stop();
+  }
+
+  setRate(rate: number): void {
+    ReaderPanel.active?.setRate(rate);
+  }
+
+  state(status: PlaybackStatus, blockId: string | undefined): void {
+    this.statusBar.update(status, this.session.elevenLabsEnabled ? "ElevenLabs" : "Edge");
+    ReaderPanel.active?.state(status, blockId);
+  }
+
+  error(message: string): void {
+    ReaderPanel.active?.error(message);
+    void vscode.window.showErrorMessage("Read Aloud: " + message);
+  }
+}
+
+/** Routes Reader events to the playback controller. */
+class ReaderEventHandler implements ReaderEvents {
+  private noticeShown = false;
+
+  constructor(
+    private readonly controller: PlaybackController,
+    private readonly session: SessionState,
+    private readonly settings: SettingsStore
+  ) {}
+
+  onBlocksChanged(blocks: BlockModel[]): void {
+    this.controller.setBlocks(blocks);
+    ReaderPanel.active?.setRate(this.controller.currentRate);
+    if (this.session.autoStartFirst && blocks.length > 0) {
+      this.session.autoStartFirst = false;
+      void this.controller.playFrom(blocks[0].id);
+    }
+  }
+
+  onClickBlock(block: BlockModel, level: ReadLevel | undefined, forceElevenLabs: boolean): void {
+    if (forceElevenLabs && !this.noticeShown) {
+      this.noticeShown = true;
+      void vscode.window.showInformationMessage("ElevenLabs playback arrives in Sprint 3. The Edge voice is used for now.");
+    }
+    void this.controller.playFrom(block.id, level);
   }
 
   onControl(action: "pause" | "resume" | "stop" | "next" | "previous"): void {
-    if (action === "pause") {
-      this.session.status = "paused";
-    } else if (action === "resume") {
-      this.session.status = this.session.currentBlockId === undefined ? "idle" : "playing";
-    } else if (action === "stop") {
-      this.session.status = "idle";
+    switch (action) {
+      case "pause":
+        this.controller.pause();
+        return;
+      case "resume":
+        void this.controller.resume();
+        return;
+      case "stop":
+        this.controller.stop();
+        return;
+      case "next":
+        void this.controller.next();
+        return;
+      case "previous":
+        void this.controller.previous();
+        return;
     }
-    const provider = this.session.elevenLabsEnabled ? "ElevenLabs" : "Edge";
-    this.statusBar.update(this.session.status, provider);
-    ReaderPanel.active?.post({
-      type: "state",
-      status: this.session.status,
-      blockId: this.session.currentBlockId,
-      provider
-    });
   }
 
-  onSetRate(_rate: number): void {
-    // Applied in the webview via audio.playbackRate (Sprint 1).
+  onSetRate(rate: number): void {
+    this.controller.setRate(rate);
   }
+
+  onEnded(blockId: string): void {
+    void this.controller.onEnded(blockId);
+  }
+
+  onPlaybackError(blockId: string, message: string): void {
+    this.controller.onPlaybackError(blockId, message);
+  }
+
+  onClosed(): void {
+    this.controller.stop();
+    this.controller.setBlocks([]);
+  }
+
+  providerLabel(): string {
+    return this.session.elevenLabsEnabled ? "ElevenLabs" : "Edge · " + shortVoice(this.settings.read().edgeVoice);
+  }
+}
+
+/** "en-US-AndrewNeural" -> "Andrew". */
+function shortVoice(voice: string): string {
+  const parts = voice.split("-");
+  return (parts[parts.length - 1] ?? voice).replace(/(Multilingual)?Neural$/, "");
 }
 
 function registerCommand(

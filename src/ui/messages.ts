@@ -1,5 +1,6 @@
 import type { BlockKind, CodeLanguage } from "../markdown/types";
 import type { ReadLevel } from "../speech/types";
+import type { WordTiming } from "../tts/TtsProvider";
 
 export interface BlockSummary {
   id: string;
@@ -11,10 +12,14 @@ export interface BlockSummary {
 
 export type PlaybackStatus = "idle" | "loading" | "playing" | "paused";
 
-/** Host -> Reader (requirements section 9.6). Audio messages are added in Sprint 1. */
+/** Host -> Reader (requirements section 9.6). */
 export type HostToReader =
   | { type: "render"; title: string; html: string; blocks: BlockSummary[] }
   | { type: "state"; status: PlaybackStatus; blockId?: string; provider: string }
+  | { type: "play"; blockId: string; audioUri: string; mimeType: string; timings: WordTiming[]; rate: number }
+  | { type: "preload"; blockId: string; audioUri: string; mimeType: string }
+  | { type: "player"; action: "pause" | "resume" | "stop" }
+  | { type: "rate"; rate: number }
   | { type: "error"; message: string };
 
 /** Reader -> Host. */
@@ -22,7 +27,9 @@ export type ReaderToHost =
   | { type: "ready" }
   | { type: "clickBlock"; blockId: string; level?: ReadLevel; forceElevenLabs: boolean }
   | { type: "control"; action: "pause" | "resume" | "stop" | "next" | "previous" }
-  | { type: "setRate"; rate: number };
+  | { type: "setRate"; rate: number }
+  | { type: "ended"; blockId: string }
+  | { type: "playbackError"; blockId: string; message: string };
 
 /** Settings sidebar <-> host. */
 export type HostToSettings = {

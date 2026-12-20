@@ -2,25 +2,37 @@ import * as vscode from "vscode";
 import { parseMarkdown } from "../markdown/MarkdownPipeline";
 import { renderHtml } from "../markdown/HtmlRenderer";
 import type { BlockModel } from "../markdown/types";
+import type { ReadLevel } from "../speech/types";
+import type { WordTiming } from "../tts/TtsProvider";
+import type { PlaybackSink, PlaybackStatus } from "../playback/PlaybackController";
 import { buildWebviewHtml } from "./webviewHtml";
 import type { BlockSummary, HostToReader, ReaderToHost } from "./messages";
 
 export interface ReaderEvents {
-  onClickBlock(block: BlockModel, forceElevenLabs: boolean): void;
+  onBlocksChanged(blocks: BlockModel[]): void;
+  onClickBlock(block: BlockModel, level: ReadLevel | undefined, forceElevenLabs: boolean): void;
   onControl(action: "pause" | "resume" | "stop" | "next" | "previous"): void;
   onSetRate(rate: number): void;
+  onEnded(blockId: string): void;
+  onPlaybackError(blockId: string, message: string): void;
+  onClosed(): void;
+  providerLabel(): string;
 }
 
-/** The Reader webview: rendered Markdown, floating toolbar, click-to-read. One panel, reused. */
-export class ReaderPanel {
+/**
+ * The Reader webview: rendered Markdown, floating toolbar, click-to-read and audio playback.
+ * One panel, reused. It is also the PlaybackSink the controller sends audio to.
+ */
+export class ReaderPanel implements PlaybackSink {
   private static current: ReaderPanel | undefined;
 
   private readonly panel: vscode.WebviewPanel;
   private readonly disposables: vscode.Disposable[] = [];
   private blocks: BlockModel[] = [];
-  private pending: HostToReader | undefined;
+  private readonly pending: HostToReader[] = [];
   private ready = false;
   private sourceUri: vscode.Uri | undefined;
+  private reloadTimer: ReturnType<typeof setTimeout> | undefined;
 
   static show(extensionUri: vscode.Uri, cacheUri: vscode.Uri, events: ReaderEvents): ReaderPanel {
     if (ReaderPanel.current !== undefined) {
@@ -71,14 +83,57 @@ export class ReaderPanel {
     this.blocks = parsed.blocks;
     this.panel.title = "Read Aloud: " + title;
     this.post({ type: "render", title, html: renderHtml(parsed.tree), blocks: this.summarize(parsed.blocks) });
+    this.events.onBlocksChanged(parsed.blocks);
+  }
+
+  // PlaybackSink
+
+  play(blockId: string, audioPath: string, mimeType: string, timings: WordTiming[], rate: number): void {
+    this.post({ type: "play", blockId, audioUri: this.audioUri(audioPath), mimeType, timings, rate });
+  }
+
+  preload(blockId: string, audioPath: string, mimeType: string): void {
+    this.post({ type: "preload", blockId, audioUri: this.audioUri(audioPath), mimeType });
+  }
+
+  pause(): void {
+    this.post({ type: "player", action: "pause" });
+  }
+
+  resume(): void {
+    this.post({ type: "player", action: "resume" });
+  }
+
+  stop(): void {
+    this.post({ type: "player", action: "stop" });
+  }
+
+  setRate(rate: number): void {
+    this.post({ type: "rate", rate });
+  }
+
+  state(status: PlaybackStatus, blockId: string | undefined): void {
+    this.post({ type: "state", status, blockId, provider: this.events.providerLabel() });
+  }
+
+  error(message: string): void {
+    this.post({ type: "error", message });
   }
 
   post(message: HostToReader): void {
     if (!this.ready) {
-      this.pending = message;
+      // Only the latest render matters before the page is ready; playback messages are dropped.
+      if (message.type === "render") {
+        this.pending.length = 0;
+        this.pending.push(message);
+      }
       return;
     }
     void this.panel.webview.postMessage(message);
+  }
+
+  private audioUri(audioPath: string): string {
+    return this.panel.webview.asWebviewUri(vscode.Uri.file(audioPath)).toString();
   }
 
   private summarize(blocks: BlockModel[]): BlockSummary[] {
@@ -108,15 +163,15 @@ export class ReaderPanel {
     switch (message.type) {
       case "ready":
         this.ready = true;
-        if (this.pending !== undefined) {
-          void this.panel.webview.postMessage(this.pending);
-          this.pending = undefined;
+        for (const queued of this.pending) {
+          void this.panel.webview.postMessage(queued);
         }
+        this.pending.length = 0;
         return;
       case "clickBlock": {
         const block = this.findBlock(message.blockId);
         if (block !== undefined) {
-          this.events.onClickBlock(block, message.forceElevenLabs);
+          this.events.onClickBlock(block, message.level, message.forceElevenLabs);
         }
         return;
       }
@@ -126,20 +181,42 @@ export class ReaderPanel {
       case "setRate":
         this.events.onSetRate(message.rate);
         return;
+      case "ended":
+        this.events.onEnded(message.blockId);
+        return;
+      case "playbackError":
+        this.events.onPlaybackError(message.blockId, message.message);
+        return;
     }
   }
 
-  /** Re-renders when the source file changes (E1-7 adds position keeping). */
+  /**
+   * Re-renders when the source file changes (debounced 500 ms); the controller keeps its position
+   * if the current block still exists.
+   */
   private handleDocumentChange(event: vscode.TextDocumentChangeEvent): void {
     if (this.sourceUri === undefined || event.document.uri.toString() !== this.sourceUri.toString()) {
       return;
     }
-    const name = event.document.uri.path.split("/").pop() ?? "Document";
-    this.load(name, event.document.getText(), this.sourceUri);
+    const document = event.document;
+    const self = this;
+    function reload(): void {
+      self.reloadTimer = undefined;
+      const name = document.uri.path.split("/").pop() ?? "Document";
+      self.load(name, document.getText(), document.uri);
+    }
+    if (this.reloadTimer !== undefined) {
+      clearTimeout(this.reloadTimer);
+    }
+    this.reloadTimer = setTimeout(reload, 500);
   }
 
   private dispose(): void {
+    if (this.reloadTimer !== undefined) {
+      clearTimeout(this.reloadTimer);
+    }
     ReaderPanel.current = undefined;
+    this.events.onClosed();
     for (const disposable of this.disposables) {
       disposable.dispose();
     }

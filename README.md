@@ -2,19 +2,24 @@
 
 Click-to-read text-to-speech for Markdown in VS Code, built for listening to long AI-generated replies. C# and XML code blocks are read as plain English instead of raw symbols.
 
-Windows only. Status: Sprint 0 scaffold. See [docs/requirements.md](docs/requirements.md) for the full requirements and sprint plan.
+Windows only. Status: Sprint 1 (Edge voice playback and click-to-read). See [docs/requirements.md](docs/requirements.md) for the full requirements and sprint plan.
 
 ## What Works Now
 
 - A Read Aloud icon in the editor toolbar for Markdown files
-- The Reader panel: rendered Markdown, clickable blocks, and a floating, draggable debug-style toolbar
-- Code block headers ("C# code block, 14 lines") with Summary / Signatures / Full buttons; other languages are marked as skipped
-- Read Clipboard and Read Selection commands
-- The settings sidebar (Activity Bar), including a write-only ElevenLabs key field stored in SecretStorage
-- Status bar item
-- Pure, tested core modules: Markdown block pipeline, language detection, identifier speaking, cache key and budget guard
+- The Reader panel: rendered Markdown, a floating, draggable debug-style toolbar, and click-to-read
+- Click any heading, paragraph, list item, quote, table or code block: reading starts there and continues forward
+- Play/pause, stop, previous/next block, and speed from 0.5× to 2.5× (applied at playback, never re-generated)
+- Free Microsoft Edge neural voices (default `en-US-AndrewNeural`), with automatic retries on a fresh connection
+- The next 2 blocks are generated ahead and preloaded so playback continues without a gap
+- Every generated block is cached on disk; replaying, re-clicking or reopening the same text is instant and makes no request
+- Prose rules: link text only, bare URLs read as "link", image alt text, inline code spoken as words, tables announced
+- Code blocks are announced ("C# code block, 14 lines"); other languages are announced as skipped. Plain-English C# and XML reading comes in Sprint 2
+- Read Clipboard and Read Selection start reading immediately
+- The Reader re-renders when the file changes and keeps your place if the current block still exists
+- The settings sidebar (Activity Bar), including a write-only ElevenLabs key stored in SecretStorage
 
-Audio playback starts in Sprint 1 (Edge voices).
+ElevenLabs playback is Sprint 3. Word highlighting is Sprint 2 (word timings are already collected).
 
 ## Develop
 
@@ -58,9 +63,10 @@ src/
   extension.ts            composition root (manual wiring, no DI container)
   config/                 SettingsStore (configuration + SecretStorage)
   markdown/               MarkdownPipeline, HtmlRenderer, LanguageDetector
-  speech/                 speech types, Names (identifier speaking); C# and XML speakers come next
-  tts/                    TtsProvider interface, provider stubs, BudgetGuard
-  cache/                  CacheKey
+  speech/                 ProseSpeaker, SpeechPlanner, Names; C# and XML speakers come next
+  tts/                    TtsProvider, EdgeProvider, SynthesisService (cache + in-flight dedupe), BudgetGuard
+  cache/                  CacheKey, AudioCache
+  playback/               PlaybackController (click-to-read queue), ReaderSynthesizer
   ui/                     ReaderPanel, SettingsViewProvider, StatusBar, messages
 webview/
   reader/                 Reader page + floating toolbar
