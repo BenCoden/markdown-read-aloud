@@ -1,0 +1,343 @@
+{
+  "name": "markdown-read-aloud",
+  "displayName": "Markdown Read Aloud",
+  "description": "Click-to-read text-to-speech for Markdown, with plain-English reading of C# and XML code blocks.",
+  "version": "0.0.1",
+  "publisher": "bencoden",
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BenCoden/markdown-read-aloud.git"
+  },
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "markdown",
+    "text to speech",
+    "tts",
+    "read aloud",
+    "csharp"
+  ],
+  "icon": "media/icon.png",
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onLanguage:markdown"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "readAloud.openReader",
+        "title": "Open Reader",
+        "category": "Read Aloud",
+        "icon": "$(unmute)"
+      },
+      {
+        "command": "readAloud.readClipboard",
+        "title": "Read Clipboard",
+        "category": "Read Aloud"
+      },
+      {
+        "command": "readAloud.readSelection",
+        "title": "Read Selection",
+        "category": "Read Aloud"
+      },
+      {
+        "command": "readAloud.toggle",
+        "title": "Play / Pause",
+        "category": "Read Aloud"
+      },
+      {
+        "command": "readAloud.stop",
+        "title": "Stop",
+        "category": "Read Aloud"
+      },
+      {
+        "command": "readAloud.next",
+        "title": "Next Block",
+        "category": "Read Aloud"
+      },
+      {
+        "command": "readAloud.previous",
+        "title": "Previous Block",
+        "category": "Read Aloud"
+      },
+      {
+        "command": "readAloud.useElevenLabsForSession",
+        "title": "Use ElevenLabs for This Session",
+        "category": "Read Aloud"
+      },
+      {
+        "command": "readAloud.setElevenLabsKey",
+        "title": "Set ElevenLabs API Key",
+        "category": "Read Aloud"
+      },
+      {
+        "command": "readAloud.clearCache",
+        "title": "Clear Audio Cache",
+        "category": "Read Aloud"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "readAloud.openReader",
+          "when": "editorLangId == markdown",
+          "group": "navigation"
+        },
+        {
+          "command": "readAloud.readClipboard",
+          "when": "editorLangId == markdown",
+          "group": "readAloud@1"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "readAloud.readSelection",
+          "when": "editorLangId == markdown && editorHasSelection",
+          "group": "readAloud@1"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "readAloud.toggle",
+        "key": "ctrl+alt+r"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "readAloud",
+          "title": "Read Aloud",
+          "icon": "media/speaker.svg"
+        }
+      ]
+    },
+    "views": {
+      "readAloud": [
+        {
+          "id": "readAloud.settings",
+          "name": "Settings",
+          "type": "webview"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Read Aloud",
+      "properties": {
+        "readAloud.provider": {
+          "type": "string",
+          "enum": [
+            "edge",
+            "windows"
+          ],
+          "default": "edge",
+          "description": "Default voice provider. ElevenLabs is never the default; enable it per session or per block."
+        },
+        "readAloud.edge.voice": {
+          "type": "string",
+          "default": "en-US-AndrewNeural",
+          "description": "Microsoft Edge neural voice name."
+        },
+        "readAloud.windows.voice": {
+          "type": "string",
+          "default": "",
+          "description": "Windows installed voice name. Empty uses the first installed voice."
+        },
+        "readAloud.elevenLabs.voiceId": {
+          "type": "string",
+          "default": "",
+          "description": "ElevenLabs voice ID."
+        },
+        "readAloud.elevenLabs.modelId": {
+          "type": "string",
+          "default": "",
+          "description": "ElevenLabs model ID."
+        },
+        "readAloud.elevenLabs.afterBlock": {
+          "type": "string",
+          "enum": [
+            "stop",
+            "continueFree"
+          ],
+          "default": "continueFree",
+          "description": "What happens after an ElevenLabs block finishes."
+        },
+        "readAloud.elevenLabs.readAhead": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0,
+          "description": "Number of blocks to pre-generate with ElevenLabs."
+        },
+        "readAloud.elevenLabs.readCode": {
+          "type": "boolean",
+          "default": false,
+          "description": "Allow ElevenLabs to read code blocks."
+        },
+        "readAloud.elevenLabs.confirmThreshold": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 1500,
+          "description": "Ask for confirmation above this many characters."
+        },
+        "readAloud.elevenLabs.perRequestCap": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 5000,
+          "description": "Block any single request above this many characters."
+        },
+        "readAloud.elevenLabs.dailyBudget": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 10000,
+          "description": "Maximum ElevenLabs characters per day."
+        },
+        "readAloud.elevenLabs.monthlyBudget": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 30000,
+          "description": "Maximum ElevenLabs characters per calendar month."
+        },
+        "readAloud.speed": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 2.5,
+          "default": 1,
+          "description": "Playback speed."
+        },
+        "readAloud.highlight": {
+          "type": "string",
+          "enum": [
+            "word",
+            "sentence",
+            "none"
+          ],
+          "default": "word",
+          "description": "Highlight mode while reading."
+        },
+        "readAloud.autoOpenReader": {
+          "type": "boolean",
+          "default": false,
+          "description": "Open the Reader automatically when a Markdown file opens."
+        },
+        "readAloud.code.defaultLevel": {
+          "type": "string",
+          "enum": [
+            "skip",
+            "summary",
+            "signatures",
+            "full"
+          ],
+          "default": "summary",
+          "description": "Default reading level for C# and XML code blocks."
+        },
+        "readAloud.code.otherLanguages": {
+          "type": "string",
+          "enum": [
+            "announce",
+            "silent"
+          ],
+          "default": "announce",
+          "description": "How code blocks in other languages are handled."
+        },
+        "readAloud.csharp.readAccessModifiers": {
+          "type": "boolean",
+          "default": false,
+          "description": "Read public, private, protected and internal."
+        },
+        "readAloud.csharp.attributes": {
+          "type": "string",
+          "enum": [
+            "name",
+            "full",
+            "skip"
+          ],
+          "default": "name",
+          "description": "How C# attributes are read."
+        },
+        "readAloud.csharp.blockEndMarkers": {
+          "type": "string",
+          "enum": [
+            "none",
+            "nested",
+            "always"
+          ],
+          "default": "nested",
+          "description": "When to say 'after the if' or 'after the loop'."
+        },
+        "readAloud.csharp.readAsyncSuffix": {
+          "type": "boolean",
+          "default": true,
+          "description": "Read the Async suffix on method names."
+        },
+        "readAloud.xml.namespacePrefixes": {
+          "type": "string",
+          "enum": [
+            "drop",
+            "read"
+          ],
+          "default": "drop",
+          "description": "How XML namespace prefixes are read."
+        },
+        "readAloud.xml.groupSiblings": {
+          "type": "boolean",
+          "default": true,
+          "description": "Group 3 or more same-name siblings ('Three Items:')."
+        },
+        "readAloud.pronunciation": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {
+            "Id": "I D",
+            "Dto": "D T O",
+            "Db": "database",
+            "Wisej": "Wiz J"
+          },
+          "description": "Word-to-spoken-text replacements applied after identifier splitting."
+        },
+        "readAloud.cache.maxSizeMB": {
+          "type": "integer",
+          "minimum": 50,
+          "default": 500,
+          "description": "Maximum cache size for free-voice audio. ElevenLabs audio is never evicted automatically."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "test:unit": "node esbuild.mjs --tests && mocha \"out/test/unit/**/*.test.js\"",
+    "test:integration": "vscode-test",
+    "package": "vsce package",
+    "vscode:prepublish": "node esbuild.mjs --production"
+  },
+  "devDependencies": {
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^20.17.0",
+    "@types/vscode": "^1.95.0",
+    "@vscode/test-cli": "^0.0.11",
+    "@vscode/test-electron": "^2.4.1",
+    "esbuild": "^0.24.0",
+    "glob": "^11.0.0",
+    "mocha": "^10.8.2",
+    "typescript": "^5.7.2"
+  },
+  "dependencies": {
+    "rehype-sanitize": "^6.0.0",
+    "rehype-stringify": "^10.0.1",
+    "remark-gfm": "^4.0.0",
+    "remark-parse": "^11.0.0",
+    "remark-rehype": "^11.1.1",
+    "unified": "^11.0.5"
+  }
+}
