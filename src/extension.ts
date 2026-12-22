@@ -16,6 +16,7 @@ import { PlaybackController } from "./playback/PlaybackController";
 import type { PlaybackSink, PlaybackStatus } from "./playback/PlaybackController";
 import { ReaderSynthesizer } from "./playback/ReaderSynthesizer";
 import { VoiceCatalog } from "./tts/VoiceCatalog";
+import { isMarkdownPreviewViewType, pickSource, previewFileName } from "./ui/PreviewSource";
 
 /**
  * Composition root. Every service is constructed and wired by hand here and passed through
@@ -75,13 +76,14 @@ export function activate(context: vscode.ExtensionContext): void {
     edge.dispose();
   }
 
-  registerCommand(context, "readAloud.openReader", function openReaderCommand(): void {
-    const editor = vscode.window.activeTextEditor;
-    if (editor === undefined || editor.document.languageId !== "markdown") {
+  registerCommand(context, "readAloud.openReader", async function openReaderCommand(arg?: unknown): Promise<void> {
+    const document = await findMarkdownDocument(arg);
+    if (document === undefined) {
       void vscode.window.showWarningMessage("Open a Markdown file first.");
       return;
     }
-    openReader().load(fileName(editor.document.uri), editor.document.getText(), editor.document.uri);
+    log.info("Open Reader: " + document.uri.toString());
+    openReader().load(fileName(document.uri), document.getText(), document.uri);
   });
 
   registerCommand(context, "readAloud.readClipboard", async function readClipboard(): Promise<void> {
@@ -324,6 +326,75 @@ function registerCommand(
   handler: (...args: unknown[]) => unknown
 ): void {
   context.subscriptions.push(vscode.commands.registerCommand(id, handler));
+}
+
+/**
+ * Finds the Markdown document to read: the URI VS Code passed to the command,
+ * the active Markdown editor, or the file behind the focused Markdown preview.
+ */
+async function findMarkdownDocument(arg: unknown): Promise<vscode.TextDocument | undefined> {
+  if (arg instanceof vscode.Uri) {
+    const fromArg = await openMarkdown(arg);
+    if (fromArg !== undefined) {
+      return fromArg;
+    }
+  }
+
+  const editor = vscode.window.activeTextEditor;
+  if (editor !== undefined && editor.document.languageId === "markdown") {
+    return editor.document;
+  }
+
+  const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
+  if (tab === undefined) {
+    return undefined;
+  }
+  if (tab.input instanceof vscode.TabInputText) {
+    return openMarkdown(tab.input.uri);
+  }
+  if (tab.input instanceof vscode.TabInputWebview && isMarkdownPreviewViewType(tab.input.viewType)) {
+    return findPreviewSource(tab.label);
+  }
+  return undefined;
+}
+
+async function openMarkdown(uri: vscode.Uri): Promise<vscode.TextDocument | undefined> {
+  try {
+    const document = await vscode.workspace.openTextDocument(uri);
+    return document.languageId === "markdown" ? document : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+interface DocumentCandidate {
+  readonly fileName: string;
+  readonly visible: boolean;
+  readonly document: vscode.TextDocument;
+}
+
+function findPreviewSource(label: string): vscode.TextDocument | undefined {
+  const name = previewFileName(label);
+  if (name === undefined) {
+    return undefined;
+  }
+  const visibleUris = new Set<string>();
+  for (const visibleEditor of vscode.window.visibleTextEditors) {
+    visibleUris.add(visibleEditor.document.uri.toString());
+  }
+  const candidates: DocumentCandidate[] = [];
+  for (const document of vscode.workspace.textDocuments) {
+    if (document.languageId !== "markdown") {
+      continue;
+    }
+    candidates.push({
+      fileName: fileName(document.uri),
+      visible: visibleUris.has(document.uri.toString()),
+      document: document
+    });
+  }
+  const picked = pickSource(name, candidates);
+  return picked === undefined ? undefined : picked.document;
 }
 
 function fileName(uri: vscode.Uri): string {
