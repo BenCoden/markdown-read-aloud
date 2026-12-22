@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.4
+
+- Fix: reading stopped after the first block with "play() can only be initiated by a user gesture". The Reader now
+  uses one audio element, unlocked by your first click or key press, and swaps each block's audio into it.
+
 ## 0.1.3
 
 - Default voice is a dropdown in the sidebar, filled from the live Edge voice list (309 voices), grouped by

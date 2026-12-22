@@ -129,7 +129,13 @@ function decorateCodeBlocks(): void {
   }
 }
 
+/** Any click or key in the Reader is a user gesture: use it to unlock audio for the whole session. */
+function unlockAudio(): void {
+  player.unlock();
+}
+
 function onDocClick(event: MouseEvent): void {
+  unlockAudio();
   const target = event.target as HTMLElement;
   if (target.closest("a") !== null) {
     event.preventDefault();
@@ -155,6 +161,7 @@ function onKeyDown(event: KeyboardEvent): void {
   if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) {
     return;
   }
+  unlockAudio();
   if (event.key === " ") {
     event.preventDefault();
     sendControl(status === "playing" ? "pause" : "resume");
@@ -239,6 +246,7 @@ function buildToolbar(): Toolbar {
   root.appendChild(note);
 
   enableDrag(root, grip);
+  root.addEventListener("pointerdown", unlockAudio);
 
   function onPlayClick(): void {
     sendControl(status === "playing" ? "pause" : "resume");

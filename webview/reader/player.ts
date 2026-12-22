@@ -6,141 +6,169 @@ export interface PlayerEvents {
   word(blockId: string, timing: WordTiming | undefined): void;
 }
 
+interface PendingAudio {
+  bytes: Uint8Array;
+  mimeType: string;
+}
+
 /**
- * Plays block audio with <audio> elements. Preloaded blocks get their own element so the next block
- * starts without a network or decode gap. Speed uses playbackRate (pitch preserved), never re-synthesis.
+ * Plays block audio through ONE persistent <audio> element.
+ *
+ * VS Code webviews only allow media playback started by a user gesture, and that permission lapses a few
+ * seconds after the click. A media element that has played once inside a gesture stays unlocked, so the
+ * element is unlocked on the first click in the Reader and every later block reuses it by swapping its
+ * source. Speed uses playbackRate (pitch preserved), never re-synthesis.
  */
 export class Player {
-  private current: HTMLAudioElement | undefined;
+  private readonly audio: HTMLAudioElement;
+  private currentUrl: string | undefined;
   private currentBlockId: string | undefined;
   private timings: WordTiming[] = [];
   private rate = 1;
   private frame = 0;
-  private readonly preloaded = new Map<string, HTMLAudioElement>();
-  /** Blob URLs created for each element, revoked when the element is dropped. */
-  private readonly objectUrls = new Map<HTMLAudioElement, string>();
+  private unlocked = false;
+  private readonly preloaded = new Map<string, PendingAudio>();
 
   constructor(private readonly events: PlayerEvents) {
     this.tick = this.tick.bind(this);
+    this.onEnded = this.onEnded.bind(this);
+    this.onError = this.onError.bind(this);
+    this.audio = new Audio();
+    this.audio.preservesPitch = true;
+    this.audio.addEventListener("ended", this.onEnded);
+    this.audio.addEventListener("error", this.onError);
+  }
+
+  get isUnlocked(): boolean {
+    return this.unlocked;
+  }
+
+  /**
+   * Call synchronously from a click or key handler. Plays a few milliseconds of silence so the element
+   * is allowed to play later without another gesture.
+   */
+  unlock(): void {
+    if (this.unlocked || this.currentBlockId !== undefined) {
+      return;
+    }
+    const self = this;
+    const url = URL.createObjectURL(new Blob([silentWav()], { type: "audio/wav" }));
+    this.audio.src = url;
+    function onUnlocked(): void {
+      self.unlocked = true;
+      URL.revokeObjectURL(url);
+    }
+    function onRejected(): void {
+      URL.revokeObjectURL(url);
+    }
+    this.audio.play().then(onUnlocked, onRejected);
   }
 
   play(blockId: string, bytes: Uint8Array, mimeType: string, timings: WordTiming[], rate: number): void {
-    this.stop();
-    this.rate = rate;
-    const candidate = this.preloaded.get(blockId);
-    const audio: HTMLAudioElement = candidate !== undefined ? candidate : this.createAudio(bytes, mimeType);
+    this.cancelTick();
+    this.audio.pause();
     this.preloaded.delete(blockId);
-    audio.playbackRate = rate;
-    audio.preservesPitch = true;
-    this.current = audio;
+
+    this.rate = rate;
     this.currentBlockId = blockId;
     this.timings = timings;
+    // Point the element at the new source before revoking the old one, so the old URL never errors.
+    const previousUrl = this.currentUrl;
+    this.currentUrl = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: mimeType }));
+    this.audio.src = this.currentUrl;
+    if (previousUrl !== undefined) {
+      URL.revokeObjectURL(previousUrl);
+    }
+    this.audio.playbackRate = rate;
 
     const self = this;
-    function onEnded(): void {
-      if (self.current === audio) {
-        self.cancelTick();
-        self.events.word(blockId, undefined);
-        self.events.ended(blockId);
-      }
+    function onStarted(): void {
+      self.unlocked = true;
+      self.tick();
     }
-    function onError(): void {
-      if (self.current === audio) {
-        self.cancelTick();
-        self.events.error(blockId, describeMediaError(audio) + " (" + mimeType + ", canPlayType: '" + audio.canPlayType(mimeType) + "', " + bytes.length + " bytes)");
+    function onRejected(reason: unknown): void {
+      if (self.currentBlockId !== blockId) {
+        return;
       }
-    }
-    audio.addEventListener("ended", onEnded);
-    audio.addEventListener("error", onError);
-    audio.play().then(this.tick, onPlayRejected);
-
-    function onPlayRejected(reason: unknown): void {
-      if (self.current === audio) {
-        self.events.error(blockId, reason instanceof Error ? reason.message : String(reason));
+      const message = reason instanceof Error ? reason.message : String(reason);
+      if (/user gesture|NotAllowed/i.test(message)) {
+        self.events.error(blockId, "Click anywhere in the Reader once to allow audio, then press play.");
+        return;
       }
+      self.events.error(blockId, message);
     }
+    this.audio.play().then(onStarted, onRejected);
   }
 
+  /** Keeps the next blocks' bytes ready; playing them is just a source swap on the unlocked element. */
   preload(blockId: string, bytes: Uint8Array, mimeType: string): void {
-    if (this.preloaded.has(blockId)) {
-      return;
-    }
-    const audio = this.createAudio(bytes, mimeType);
-    audio.preload = "auto";
-    this.preloaded.set(blockId, audio);
-    // Keep memory bounded: only the most recent few preloads are kept.
+    this.preloaded.set(blockId, { bytes, mimeType });
     if (this.preloaded.size > 4) {
       const oldest = this.preloaded.keys().next().value;
       if (oldest !== undefined) {
-        const dropped = this.preloaded.get(oldest);
         this.preloaded.delete(oldest);
-        if (dropped !== undefined) {
-          this.release(dropped);
-        }
       }
-    }
-  }
-
-  private createAudio(bytes: Uint8Array, mimeType: string): HTMLAudioElement {
-    const url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: mimeType }));
-    const audio = new Audio(url);
-    this.objectUrls.set(audio, url);
-    return audio;
-  }
-
-  private release(audio: HTMLAudioElement): void {
-    const url = this.objectUrls.get(audio);
-    if (url !== undefined) {
-      URL.revokeObjectURL(url);
-      this.objectUrls.delete(audio);
     }
   }
 
   pause(): void {
-    this.current?.pause();
+    this.audio.pause();
     this.cancelTick();
   }
 
   resume(): void {
-    if (this.current === undefined) {
+    if (this.currentBlockId === undefined) {
       return;
     }
-    void this.current.play().then(this.tick);
+    void this.audio.play().then(this.tick);
   }
 
   stop(): void {
     this.cancelTick();
-    if (this.current !== undefined) {
-      this.current.pause();
-      this.release(this.current);
-      const blockId = this.currentBlockId;
-      this.current = undefined;
-      this.currentBlockId = undefined;
-      if (blockId !== undefined) {
-        this.events.word(blockId, undefined);
-      }
+    this.audio.pause();
+    const blockId = this.currentBlockId;
+    this.currentBlockId = undefined;
+    this.releaseUrl();
+    if (blockId !== undefined) {
+      this.events.word(blockId, undefined);
     }
   }
 
   setRate(rate: number): void {
     this.rate = rate;
-    if (this.current !== undefined) {
-      this.current.playbackRate = rate;
-    }
+    this.audio.playbackRate = rate;
   }
 
   get playbackRate(): number {
     return this.rate;
   }
 
-  /** Reports the word being spoken (used by word highlighting in Sprint 2). */
-  private tick(): void {
-    const audio = this.current;
+  private onEnded(): void {
     const blockId = this.currentBlockId;
-    if (audio === undefined || blockId === undefined || audio.paused) {
+    if (blockId === undefined) {
       return;
     }
-    this.events.word(blockId, findTiming(this.timings, audio.currentTime * 1000));
+    this.cancelTick();
+    this.events.word(blockId, undefined);
+    this.events.ended(blockId);
+  }
+
+  private onError(): void {
+    const blockId = this.currentBlockId;
+    if (blockId === undefined) {
+      return;
+    }
+    this.cancelTick();
+    this.events.error(blockId, describeMediaError(this.audio));
+  }
+
+  /** Reports the word being spoken (used by word highlighting in Sprint 2). */
+  private tick(): void {
+    const blockId = this.currentBlockId;
+    if (blockId === undefined || this.audio.paused) {
+      return;
+    }
+    this.events.word(blockId, findTiming(this.timings, this.audio.currentTime * 1000));
     this.frame = requestAnimationFrame(this.tick);
   }
 
@@ -149,6 +177,40 @@ export class Player {
       cancelAnimationFrame(this.frame);
       this.frame = 0;
     }
+  }
+
+  private releaseUrl(): void {
+    if (this.currentUrl !== undefined) {
+      URL.revokeObjectURL(this.currentUrl);
+      this.currentUrl = undefined;
+    }
+  }
+}
+
+/** 50 ms of 8 kHz mono 16-bit silence as a WAV file. */
+function silentWav(): ArrayBuffer {
+  const samples = 400;
+  const buffer = new ArrayBuffer(44 + samples * 2);
+  const view = new DataView(buffer);
+  writeAscii(view, 0, "RIFF");
+  view.setUint32(4, 36 + samples * 2, true);
+  writeAscii(view, 8, "WAVE");
+  writeAscii(view, 12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, 8000, true);
+  view.setUint32(28, 16000, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeAscii(view, 36, "data");
+  view.setUint32(40, samples * 2, true);
+  return buffer;
+}
+
+function writeAscii(view: DataView, offset: number, text: string): void {
+  for (let index = 0; index < text.length; index++) {
+    view.setUint8(offset + index, text.charCodeAt(index));
   }
 }
 
