@@ -15,18 +15,23 @@ import { AudioCache } from "./cache/AudioCache";
 import { PlaybackController } from "./playback/PlaybackController";
 import type { PlaybackSink, PlaybackStatus } from "./playback/PlaybackController";
 import { ReaderSynthesizer } from "./playback/ReaderSynthesizer";
+import { VoiceCatalog } from "./tts/VoiceCatalog";
 
 /**
  * Composition root. Every service is constructed and wired by hand here and passed through
  * constructors; there is no dependency-injection container.
  */
 export function activate(context: vscode.ExtensionContext): void {
+  const log = vscode.window.createOutputChannel("Read Aloud", { log: true });
+  context.subscriptions.push(log);
+  log.info("Read Aloud " + String(context.extension.packageJSON.version) + " activated.");
+
   const settings = new SettingsStore(context.secrets);
   const statusBar = new StatusBar();
-  const settingsView = new SettingsViewProvider(context.extensionUri, settings);
+  const edge = new EdgeProvider();
+  const settingsView = new SettingsViewProvider(context.extensionUri, settings, new VoiceCatalog(context.globalState, edge), log);
   const cacheUri = vscode.Uri.joinPath(context.globalStorageUri, "cache");
 
-  const edge = new EdgeProvider();
   const cache = new AudioCache(cacheUri.fsPath);
   const synthesis = new SynthesisService(cache);
   const session = new SessionState();
@@ -51,7 +56,7 @@ export function activate(context: vscode.ExtensionContext): void {
   }
 
   const synthesizer = new ReaderSynthesizer(synthesis, plannerOptions, voiceChoice);
-  const sink = new ReaderSink(statusBar, session);
+  const sink = new ReaderSink(statusBar, session, log);
   const controller = new PlaybackController(synthesizer, sink, 2);
   controller.setRate(settings.read().speed);
   const events = new ReaderEventHandler(controller, session, settings);
@@ -192,10 +197,12 @@ class SessionState {
 class ReaderSink implements PlaybackSink {
   constructor(
     private readonly statusBar: StatusBar,
-    private readonly session: SessionState
+    private readonly session: SessionState,
+    private readonly log: vscode.LogOutputChannel
   ) {}
 
   play(blockId: string, audioPath: string, mimeType: string, timings: WordTiming[], rate: number): void {
+    this.log.info("Play " + blockId + " (" + mimeType + ", " + timings.length + " word timings) " + audioPath);
     ReaderPanel.active?.play(blockId, audioPath, mimeType, timings, rate);
   }
 
@@ -225,6 +232,7 @@ class ReaderSink implements PlaybackSink {
   }
 
   error(message: string): void {
+    this.log.error(message);
     ReaderPanel.active?.error(message);
     void vscode.window.showErrorMessage("Read Aloud: " + message);
   }

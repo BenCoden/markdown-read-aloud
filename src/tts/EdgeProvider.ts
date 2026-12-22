@@ -3,7 +3,11 @@ import type { RawSynthesis, SynthesisRequest, TtsProvider, VoiceInfo } from "./T
 import type { EdgeWordBoundary } from "./edgeTimings";
 import { mapEdgeBoundaries } from "./edgeTimings";
 
-export const EDGE_OUTPUT_FORMAT: string = Constants.OUTPUT_FORMAT.WEBM_24KHZ_16BIT_MONO_OPUS;
+/**
+ * MP3, not WebM/Opus: VS Code's webview player failed to load WebM in 1.134, while VS Code itself plays MP3
+ * for its accessibility sound cues.
+ */
+export const EDGE_OUTPUT_FORMAT: string = Constants.OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3;
 const MAX_ATTEMPTS = 3;
 const RETRY_DELAYS_MS = [300, 900];
 const TIMEOUT_MS = 15000;
@@ -27,7 +31,13 @@ export class EdgeProvider implements TtsProvider {
     const voices = await new EdgeTTS().getVoices();
     const result: VoiceInfo[] = [];
     for (const voice of voices) {
-      result.push({ id: voice.ShortName, name: voice.FriendlyName, locale: voice.Locale });
+      result.push({
+        id: voice.ShortName,
+        name: voice.DisplayName ?? voice.LocalName ?? voice.ShortName,
+        locale: voice.Locale,
+        localeName: voice.LocaleName ?? voice.Locale,
+        gender: voice.Gender
+      });
     }
     return result;
   }
@@ -84,8 +94,8 @@ export class EdgeProvider implements TtsProvider {
     }
     return {
       audio: new Uint8Array(result.audio),
-      extension: "webm",
-      mimeType: "audio/webm",
+      extension: "mp3",
+      mimeType: "audio/mpeg",
       timings: mapEdgeBoundaries(request.spokenText, boundaries),
       outputFormat: EDGE_OUTPUT_FORMAT
     };

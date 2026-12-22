@@ -1,9 +1,15 @@
 import type { ProviderId } from "../cache/CacheKey";
 
 export interface VoiceInfo {
+  /** Value stored in settings, e.g. "en-US-AndrewNeural". */
   id: string;
+  /** Short display name, e.g. "Andrew". */
   name: string;
+  /** e.g. "en-US". */
   locale: string;
+  /** e.g. "English (United States)". */
+  localeName: string;
+  gender: string;
 }
 
 export interface WordTiming {

@@ -1,5 +1,6 @@
 import "./settings.css";
 import type { HostToSettings } from "../../src/ui/messages";
+import type { VoiceInfo } from "../../src/tts/TtsProvider";
 
 const vscode = acquireVsCodeApi();
 const root = document.getElementById("settings-root") as HTMLElement;
@@ -23,9 +24,7 @@ const SECTIONS: Section[] = [
   {
     title: "Voice",
     fields: [
-      { configKey: "provider", valuePath: "provider", label: "Provider", kind: "select", options: ["edge", "windows"] },
-      { configKey: "edge.voice", valuePath: "edgeVoice", label: "Edge voice", kind: "text" },
-      { configKey: "windows.voice", valuePath: "windowsVoice", label: "Windows voice", kind: "text" },
+      { configKey: "edge.voice", valuePath: "edgeVoice", label: "Default voice (Microsoft Edge)", kind: "select", options: [] },
       { configKey: "speed", valuePath: "speed", label: "Default speed", kind: "number" },
       { configKey: "highlight", valuePath: "highlight", label: "Highlight", kind: "select", options: ["word", "sentence", "none"] }
     ]
@@ -173,10 +172,61 @@ function getPath(values: Record<string, unknown>, path: string): unknown {
   return current;
 }
 
+let currentEdgeVoice = "";
+
+/** Fills the voice dropdown, grouped by language. Keeps the saved voice selectable even if it's not listed. */
+function fillVoices(voices: VoiceInfo[], error: string | undefined): void {
+  const select = inputs.get("edgeVoice") as HTMLSelectElement | undefined;
+  if (select === undefined) {
+    return;
+  }
+  select.innerHTML = "";
+  if (voices.length === 0) {
+    const option = document.createElement("option");
+    option.value = currentEdgeVoice;
+    option.textContent = currentEdgeVoice + (error !== undefined ? " (voice list unavailable)" : "");
+    select.appendChild(option);
+    select.value = currentEdgeVoice;
+    return;
+  }
+  let found = false;
+  let group: HTMLOptGroupElement | undefined;
+  for (const voice of voices) {
+    if (group === undefined || group.label !== voice.localeName) {
+      group = document.createElement("optgroup");
+      group.label = voice.localeName;
+      select.appendChild(group);
+    }
+    const option = document.createElement("option");
+    option.value = voice.id;
+    option.textContent = voice.name + " (" + voice.gender + ", " + voice.locale + ")";
+    group.appendChild(option);
+    if (voice.id === currentEdgeVoice) {
+      found = true;
+    }
+  }
+  if (!found && currentEdgeVoice.length > 0) {
+    const option = document.createElement("option");
+    option.value = currentEdgeVoice;
+    option.textContent = currentEdgeVoice + " (not in current list)";
+    select.insertBefore(option, select.firstChild);
+  }
+  select.value = currentEdgeVoice;
+}
+
 function onHostMessage(event: MessageEvent<HostToSettings>): void {
   const message = event.data;
-  if (message.type !== "settings") {
+  if (message.type === "voices") {
+    fillVoices(message.edge, message.error);
     return;
+  }
+  const savedVoice = getPath(message.values, "edgeVoice");
+  if (typeof savedVoice === "string") {
+    currentEdgeVoice = savedVoice;
+    const select = inputs.get("edgeVoice") as HTMLSelectElement | undefined;
+    if (select !== undefined && select.options.length === 0) {
+      fillVoices([], undefined);
+    }
   }
   keyStatus.textContent = message.hasElevenLabsKey ? "Key saved" : "No key";
   for (const section of SECTIONS) {

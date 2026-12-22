@@ -2,7 +2,7 @@
   "name": "markdown-read-aloud",
   "displayName": "Markdown Read Aloud",
   "description": "Click-to-read text-to-speech for Markdown, with plain-English reading of C# and XML code blocks.",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "publisher": "bencoden",
   "private": true,
   "license": "MIT",
@@ -142,7 +142,7 @@
         "readAloud.edge.voice": {
           "type": "string",
           "default": "en-US-AndrewNeural",
-          "description": "Microsoft Edge neural voice name."
+          "description": "Microsoft Edge neural voice. Pick it from the Read Aloud sidebar's voice dropdown."
         },
         "readAloud.windows.voice": {
           "type": "string",

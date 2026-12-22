@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.3
+
+- Default voice is a dropdown in the sidebar, filled from the live Edge voice list (309 voices), grouped by
+  language with English (United States) first. The list is cached for 24 hours.
+- Edge audio is MP3 instead of WebM/Opus, a format VS Code's player is known to support.
+- Errors and playback events are written to the "Read Aloud" output channel (View > Output).
+- Windows voice fields are hidden from the sidebar until the Windows provider ships.
+
 ## 0.1.2
 
 - Fix: audio didn't play in the Reader ("no supported source was found"). Audio bytes are now sent to the webview

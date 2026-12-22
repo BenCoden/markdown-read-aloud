@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import type { SettingsStore } from "../config/SettingsStore";
+import type { VoiceCatalog } from "../tts/VoiceCatalog";
 import { buildWebviewHtml } from "./webviewHtml";
 import type { HostToSettings, SettingsToHost } from "./messages";
 
@@ -11,7 +12,9 @@ export class SettingsViewProvider implements vscode.WebviewViewProvider {
 
   constructor(
     private readonly extensionUri: vscode.Uri,
-    private readonly settings: SettingsStore
+    private readonly settings: SettingsStore,
+    private readonly edgeVoices: VoiceCatalog,
+    private readonly log: vscode.LogOutputChannel
   ) {}
 
   resolveWebviewView(view: vscode.WebviewView): void {
@@ -44,10 +47,27 @@ export class SettingsViewProvider implements vscode.WebviewViewProvider {
     void this.view.webview.postMessage(message);
   }
 
+  /** Sends the Edge voice list for the dropdown. On failure the sidebar keeps a plain text field. */
+  private async sendVoices(): Promise<void> {
+    if (this.view === undefined) {
+      return;
+    }
+    let message: HostToSettings;
+    try {
+      message = { type: "voices", edge: await this.edgeVoices.get() };
+    } catch (error) {
+      const text = error instanceof Error ? error.message : String(error);
+      this.log.error("Could not load the Edge voice list: " + text);
+      message = { type: "voices", edge: [], error: text };
+    }
+    void this.view.webview.postMessage(message);
+  }
+
   private async handleMessage(message: SettingsToHost): Promise<void> {
     switch (message.type) {
       case "ready":
         await this.refresh();
+        await this.sendVoices();
         return;
       case "update":
         await this.settings.update(message.key, message.value);

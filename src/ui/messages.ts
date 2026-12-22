@@ -1,6 +1,6 @@
 import type { BlockKind, CodeLanguage } from "../markdown/types";
 import type { ReadLevel } from "../speech/types";
-import type { WordTiming } from "../tts/TtsProvider";
+import type { VoiceInfo, WordTiming } from "../tts/TtsProvider";
 
 export interface BlockSummary {
   id: string;
@@ -32,11 +32,9 @@ export type ReaderToHost =
   | { type: "playbackError"; blockId: string; message: string };
 
 /** Settings sidebar <-> host. */
-export type HostToSettings = {
-  type: "settings";
-  values: Record<string, unknown>;
-  hasElevenLabsKey: boolean;
-};
+export type HostToSettings =
+  | { type: "settings"; values: Record<string, unknown>; hasElevenLabsKey: boolean }
+  | { type: "voices"; edge: VoiceInfo[]; error?: string };
 
 export type SettingsToHost =
   | { type: "ready" }
