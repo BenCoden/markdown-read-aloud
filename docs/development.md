@@ -15,7 +15,7 @@ Press `F5` in VS Code to launch an Extension Development Host. It opens the `doc
 
 ```powershell
 npx @vscode/vsce package --no-dependencies
-code --install-extension markdown-read-aloud-0.0.1.vsix
+code --install-extension text-to-speech-for-markdown-<version>.vsix
 ```
 
 CI also uploads a `.vsix` artifact on every push to `main`.
@@ -24,7 +24,7 @@ CI also uploads a `.vsix` artifact on every push to `main`.
 
 | Command | Default key |
 |--|--|
-| Read Aloud: Open Reader | Editor toolbar icon |
+| Read Aloud: Open Reader | Title bar icon, or `Ctrl+Shift+Alt+R` in a Markdown file or preview |
 | Read Aloud: Read Clipboard | |
 | Read Aloud: Read Selection | Editor context menu |
 | Read Aloud: Play / Pause | `Ctrl+Alt+R` |
@@ -33,7 +33,7 @@ CI also uploads a `.vsix` artifact on every push to `main`.
 | Read Aloud: Set ElevenLabs API Key | |
 | Read Aloud: Clear Audio Cache | |
 
-In the Reader, `Ctrl+click` a block to read just that block with ElevenLabs.
+In the Reader, `Alt+click` a block to read only that block. `Ctrl+click` is reserved for reading one block with ElevenLabs (Sprint 3).
 
 ## Project Layout
 

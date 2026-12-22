@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.8
+
+- Alt+click a block to read only that block. Play then continues from the next block.
+
+## 0.1.7
+
+- `Ctrl+Shift+Alt+R` opens the Reader from a Markdown file or its preview.
+
+## 0.1.6
+
+- The Read Aloud button shows on the Markdown preview title bar.
+- First Marketplace pre-release, as `bencoden.text-to-speech-for-markdown`.
+
 ## 0.1.5
 
 - Play now always does something: it resumes a paused block, continues from the block you stopped on, or starts at

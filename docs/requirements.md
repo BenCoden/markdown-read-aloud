@@ -7,7 +7,7 @@
 | Product owner | Ben |
 | Audience | Scrum Master (sections 1–8), engineering team (sections 9–17) |
 | Platform | VS Code on Windows only |
-| Distribution | Private VSIX from a private GitHub repo (no Marketplace publishing in v1) |
+| Distribution | VS Code Marketplace pre-release (`bencoden.text-to-speech-for-markdown`) from a public GitHub repo |
 | Status | Ready for backlog grooming |
 
 ---
@@ -34,7 +34,7 @@ Existing read-aloud extensions read code literally ("open brace", "semicolon") o
 - Any code language other than C# and XML (all others are announced and skipped)
 - Reading raw `.cs` or `.xml` files; the input is Markdown only
 - Speech-to-text, dictation, or chat-panel integration
-- Publishing to the VS Code Marketplace or Open VSX
+- Publishing to Open VSX
 - Generating whole documents with ElevenLabs in bulk
 
 ## 4. User

@@ -354,5 +354,9 @@
   "galleryBanner": {
     "color": "#1E4078",
     "theme": "dark"
-  }
+  },
+  "bugs": {
+    "url": "https://github.com/BenCoden/markdown-read-aloud/issues"
+  },
+  "homepage": "https://github.com/BenCoden/markdown-read-aloud#readme"
 }

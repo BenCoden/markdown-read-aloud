@@ -49,6 +49,12 @@ The text you play is sent to Microsoft's Edge text-to-speech service to generate
 - Only the current block is highlighted. Word highlighting is coming.
 - ElevenLabs voices aren't playable yet.
 
+## Roadmap and Contributing
+
+- [Roadmap](https://github.com/BenCoden/markdown-read-aloud/blob/main/ROADMAP.md)
+- [Contributing guide](https://github.com/BenCoden/markdown-read-aloud/blob/main/CONTRIBUTING.md)
+- [Report a bug or request a feature](https://github.com/BenCoden/markdown-read-aloud/issues/new/choose)
+
 ## Troubleshooting
 
 Errors and playback events are logged under View → Output → "Read Aloud".

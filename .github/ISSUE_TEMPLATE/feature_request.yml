@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest an idea or a change
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do, and what gets in the way?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: How you'd like it to work.
+  - type: input
+    id: story
+    attributes:
+      label: Related roadmap story
+      description: Story ID from ROADMAP.md, if any.
+      placeholder: E1-5

@@ -1,0 +1,36 @@
+name: Bug report
+description: Something doesn't work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: markdown
+    attributes:
+      label: Markdown that reproduces it
+      description: The smallest Markdown snippet that shows the problem.
+      render: markdown
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Extension version, VS Code version, Windows version.
+      placeholder: 0.1.8, VS Code 1.134, Windows 11 24H2
+    validations:
+      required: true
+  - type: dropdown
+    id: voice
+    attributes:
+      label: Voice provider
+      options: [Edge, ElevenLabs, Windows]
+  - type: textarea
+    id: log
+    attributes:
+      label: Read Aloud log
+      description: View → Output → "Read Aloud". Remove anything private.
+      render: text
