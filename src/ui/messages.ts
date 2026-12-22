@@ -16,8 +16,8 @@ export type PlaybackStatus = "idle" | "loading" | "playing" | "paused";
 export type HostToReader =
   | { type: "render"; title: string; html: string; blocks: BlockSummary[] }
   | { type: "state"; status: PlaybackStatus; blockId?: string; provider: string }
-  | { type: "play"; blockId: string; audioUri: string; mimeType: string; timings: WordTiming[]; rate: number }
-  | { type: "preload"; blockId: string; audioUri: string; mimeType: string }
+  | { type: "play"; blockId: string; audio: Uint8Array; mimeType: string; timings: WordTiming[]; rate: number }
+  | { type: "preload"; blockId: string; audio: Uint8Array; mimeType: string }
   | { type: "player"; action: "pause" | "resume" | "stop" }
   | { type: "rate"; rate: number }
   | { type: "error"; message: string };

@@ -17,16 +17,18 @@ export class Player {
   private rate = 1;
   private frame = 0;
   private readonly preloaded = new Map<string, HTMLAudioElement>();
+  /** Blob URLs created for each element, revoked when the element is dropped. */
+  private readonly objectUrls = new Map<HTMLAudioElement, string>();
 
   constructor(private readonly events: PlayerEvents) {
     this.tick = this.tick.bind(this);
   }
 
-  play(blockId: string, audioUri: string, timings: WordTiming[], rate: number): void {
+  play(blockId: string, bytes: Uint8Array, mimeType: string, timings: WordTiming[], rate: number): void {
     this.stop();
     this.rate = rate;
     const candidate = this.preloaded.get(blockId);
-    const audio: HTMLAudioElement = candidate !== undefined && candidate.src === audioUri ? candidate : new Audio(audioUri);
+    const audio: HTMLAudioElement = candidate !== undefined ? candidate : this.createAudio(bytes, mimeType);
     this.preloaded.delete(blockId);
     audio.playbackRate = rate;
     audio.preservesPitch = true;
@@ -45,7 +47,7 @@ export class Player {
     function onError(): void {
       if (self.current === audio) {
         self.cancelTick();
-        self.events.error(blockId, describeMediaError(audio));
+        self.events.error(blockId, describeMediaError(audio) + " (" + mimeType + ", canPlayType: '" + audio.canPlayType(mimeType) + "', " + bytes.length + " bytes)");
       }
     }
     audio.addEventListener("ended", onEnded);
@@ -59,20 +61,38 @@ export class Player {
     }
   }
 
-  preload(blockId: string, audioUri: string): void {
+  preload(blockId: string, bytes: Uint8Array, mimeType: string): void {
     if (this.preloaded.has(blockId)) {
       return;
     }
-    const audio = new Audio();
+    const audio = this.createAudio(bytes, mimeType);
     audio.preload = "auto";
-    audio.src = audioUri;
     this.preloaded.set(blockId, audio);
     // Keep memory bounded: only the most recent few preloads are kept.
     if (this.preloaded.size > 4) {
       const oldest = this.preloaded.keys().next().value;
       if (oldest !== undefined) {
+        const dropped = this.preloaded.get(oldest);
         this.preloaded.delete(oldest);
+        if (dropped !== undefined) {
+          this.release(dropped);
+        }
       }
+    }
+  }
+
+  private createAudio(bytes: Uint8Array, mimeType: string): HTMLAudioElement {
+    const url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: mimeType }));
+    const audio = new Audio(url);
+    this.objectUrls.set(audio, url);
+    return audio;
+  }
+
+  private release(audio: HTMLAudioElement): void {
+    const url = this.objectUrls.get(audio);
+    if (url !== undefined) {
+      URL.revokeObjectURL(url);
+      this.objectUrls.delete(audio);
     }
   }
 
@@ -92,6 +112,7 @@ export class Player {
     this.cancelTick();
     if (this.current !== undefined) {
       this.current.pause();
+      this.release(this.current);
       const blockId = this.currentBlockId;
       this.current = undefined;
       this.currentBlockId = undefined;

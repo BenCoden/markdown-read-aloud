@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2
+
+- Fix: audio didn't play in the Reader ("no supported source was found"). Audio bytes are now sent to the webview
+  and played from a Blob URL instead of loading the cached file through the webview resource loader.
+- Playback errors include the audio type, whether the player supports it, and the byte count.
+
 ## 0.1.1
 
 - Edge voice now uses @andresaya/edge-tts and the current Edge endpoint (api.msedgeservices.com). The previous

@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { readFile } from "node:fs/promises";
 import { parseMarkdown } from "../markdown/MarkdownPipeline";
 import { renderHtml } from "../markdown/HtmlRenderer";
 import type { BlockModel } from "../markdown/types";
@@ -88,12 +89,32 @@ export class ReaderPanel implements PlaybackSink {
 
   // PlaybackSink
 
+  /**
+   * Audio bytes are sent to the webview and played from a Blob URL. Loading the cached file through
+   * asWebviewUri failed in VS Code 1.134 ("no supported source"), because media requests go through
+   * the webview resource loader.
+   */
   play(blockId: string, audioPath: string, mimeType: string, timings: WordTiming[], rate: number): void {
-    this.post({ type: "play", blockId, audioUri: this.audioUri(audioPath), mimeType, timings, rate });
+    void this.sendAudio(audioPath, function build(audio: Uint8Array): HostToReader {
+      return { type: "play", blockId, audio, mimeType, timings, rate };
+    });
   }
 
   preload(blockId: string, audioPath: string, mimeType: string): void {
-    this.post({ type: "preload", blockId, audioUri: this.audioUri(audioPath), mimeType });
+    void this.sendAudio(audioPath, function build(audio: Uint8Array): HostToReader {
+      return { type: "preload", blockId, audio, mimeType };
+    });
+  }
+
+  private async sendAudio(audioPath: string, build: (audio: Uint8Array) => HostToReader): Promise<void> {
+    let bytes: Uint8Array;
+    try {
+      bytes = new Uint8Array(await readFile(audioPath));
+    } catch (error) {
+      this.error("Could not read cached audio: " + (error instanceof Error ? error.message : String(error)));
+      return;
+    }
+    this.post(build(bytes));
   }
 
   pause(): void {
@@ -130,10 +151,6 @@ export class ReaderPanel implements PlaybackSink {
       return;
     }
     void this.panel.webview.postMessage(message);
-  }
-
-  private audioUri(audioPath: string): string {
-    return this.panel.webview.asWebviewUri(vscode.Uri.file(audioPath)).toString();
   }
 
   private summarize(blocks: BlockModel[]): BlockSummary[] {

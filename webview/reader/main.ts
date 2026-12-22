@@ -38,11 +38,11 @@ function onHostMessage(event: MessageEvent<HostToReader>): void {
       return;
     case "play":
       toolbar.setMessage("");
-      player.play(message.blockId, message.audioUri, message.timings, message.rate);
+      player.play(message.blockId, message.audio, message.mimeType, message.timings, message.rate);
       toolbar.setRate(message.rate);
       return;
     case "preload":
-      player.preload(message.blockId, message.audioUri);
+      player.preload(message.blockId, message.audio, message.mimeType);
       return;
     case "player":
       if (message.action === "pause") {
