@@ -25,7 +25,7 @@ export type HostToReader =
 /** Reader -> Host. */
 export type ReaderToHost =
   | { type: "ready" }
-  | { type: "clickBlock"; blockId: string; level?: ReadLevel; forceElevenLabs: boolean }
+  | { type: "clickBlock"; blockId: string; level?: ReadLevel; forceElevenLabs: boolean; singleBlock: boolean }
   | { type: "control"; action: "pause" | "resume" | "stop" | "next" | "previous" }
   | { type: "setRate"; rate: number }
   | { type: "ended"; blockId: string }

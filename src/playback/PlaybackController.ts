@@ -37,6 +37,8 @@ export class PlaybackController {
   private generation = 0;
   private status: PlaybackStatus = "idle";
   private rate = 1;
+  /** Alt+click: read only the clicked block, then stop. */
+  private singleBlock = false;
   private readonly preloaded = new Set<string>();
 
   constructor(
@@ -73,14 +75,17 @@ export class PlaybackController {
     }
   }
 
-  /** Click on a block: start there and continue forward. */
-  async playFrom(blockId: string, level?: ReadLevel): Promise<void> {
+  /**
+   * Click on a block: start there and continue forward.
+   * With `singleBlock` (Alt+click), only that block is read; Play then continues from the next block.
+   */
+  async playFrom(blockId: string, level?: ReadLevel, singleBlock = false): Promise<void> {
     const index = findIndex(this.blocks, blockId);
     if (index < 0) {
       return;
     }
     this.startIndex = index;
-    await this.playIndex(index, level);
+    await this.playIndex(index, level, singleBlock);
   }
 
   pause(): void {
@@ -152,6 +157,14 @@ export class PlaybackController {
       return;
     }
     const target = this.nextPlayable(this.index + 1, 1);
+    if (this.singleBlock) {
+      // Single block finished: Play continues with the block after it, or the top if it was the last.
+      this.generation++;
+      this.singleBlock = false;
+      this.resumeIndex = target;
+      this.setStatus("idle");
+      return;
+    }
     if (target < 0) {
       // Finished the document: Play starts again at the top.
       this.generation++;
@@ -173,7 +186,8 @@ export class PlaybackController {
     this.sink.error("Playback failed: " + message);
   }
 
-  private async playIndex(index: number, level?: ReadLevel): Promise<void> {
+  private async playIndex(index: number, level?: ReadLevel, singleBlock = false): Promise<void> {
+    this.singleBlock = singleBlock;
     const target = this.synthesizer.plan(this.blocks[index], level) === undefined ? this.nextPlayable(index + 1, 1) : index;
     const generation = ++this.generation;
     this.sink.stop();
@@ -206,7 +220,9 @@ export class PlaybackController {
 
     this.sink.play(block.id, result.audioPath, result.mimeType, result.timings, this.rate);
     this.setStatus("playing");
-    this.prefetch(target, generation);
+    if (!singleBlock) {
+      this.prefetch(target, generation);
+    }
   }
 
   /** Synthesizes the next blocks in the background and preloads them in the Reader. Failures surface on play. */

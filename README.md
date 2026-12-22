@@ -20,6 +20,7 @@ Windows only. Pre-release.
 | Action | Key |
 |--|--|
 | Open the Reader | `Ctrl+Shift+Alt+R` in a Markdown file or its preview |
+| Read one block only | `Alt+click` the block |
 | Play / pause | `Space` in the Reader, or `Ctrl+Alt+R` anywhere |
 | Previous / next block | `←` / `→` in the Reader |
 | Stop | `Esc` in the Reader |

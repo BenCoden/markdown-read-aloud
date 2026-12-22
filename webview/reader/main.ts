@@ -153,7 +153,8 @@ function onDocClick(event: MouseEvent): void {
     type: "clickBlock",
     blockId: blockElement.getAttribute("data-block-id"),
     level: level ?? undefined,
-    forceElevenLabs: event.ctrlKey
+    forceElevenLabs: event.ctrlKey,
+    singleBlock: event.altKey
   });
 }
 
@@ -238,7 +239,7 @@ function buildToolbar(): Toolbar {
   const voice = document.createElement("span");
   voice.className = "voice";
   voice.textContent = "Edge";
-  voice.title = "Current voice. Ctrl+click a block to read it with ElevenLabs.";
+  voice.title = "Current voice. Alt+click a block to read only that block. Ctrl+click reads it with ElevenLabs.";
   root.appendChild(voice);
 
   const note = document.createElement("span");

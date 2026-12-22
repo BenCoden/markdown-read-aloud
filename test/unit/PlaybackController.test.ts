@@ -107,6 +107,43 @@ describe("PlaybackController", function () {
     assert.deepEqual(sink.plays(), ["play b @1", "play c @1"]);
   });
 
+  it("Alt+click reads only the clicked block, then goes idle", async function () {
+    await controller.playFrom("b", undefined, true);
+    await controller.onEnded("b");
+    assert.deepEqual(sink.plays(), ["play b @1"]);
+    assert.equal(controller.currentStatus, "idle");
+  });
+
+  it("Alt+click does not read ahead", async function () {
+    await controller.playFrom("b", undefined, true);
+    await settle();
+    assert.deepEqual(synth.synthesized, ["b"]);
+  });
+
+  it("Play after a single block continues with the next playable block", async function () {
+    await controller.playFrom("b", undefined, true);
+    await controller.onEnded("b");
+    await controller.resume();
+    assert.deepEqual(sink.plays(), ["play b @1", "play c @1"]);
+    await controller.onEnded("c");
+    assert.deepEqual(sink.plays(), ["play b @1", "play c @1", "play d @1"]);
+  });
+
+  it("Play after a single last block starts at the top", async function () {
+    await controller.playFrom("d", undefined, true);
+    await controller.onEnded("d");
+    await controller.resume();
+    assert.deepEqual(sink.plays(), ["play d @1", "play a @1"]);
+  });
+
+  it("a normal click after Alt+click reads continuously again", async function () {
+    await controller.playFrom("a", undefined, true);
+    await controller.onEnded("a");
+    await controller.playFrom("b");
+    await controller.onEnded("b");
+    assert.deepEqual(sink.plays(), ["play a @1", "play b @1", "play c @1"]);
+  });
+
   it("goes idle after the last block", async function () {
     await controller.playFrom("d");
     await controller.onEnded("d");

@@ -261,13 +261,13 @@ class ReaderEventHandler implements ReaderEvents {
     }
   }
 
-  onClickBlock(block: BlockModel, level: ReadLevel | undefined, forceElevenLabs: boolean): void {
-    this.log.info("Click " + block.id + " (" + block.kind + ")");
+  onClickBlock(block: BlockModel, level: ReadLevel | undefined, forceElevenLabs: boolean, singleBlock: boolean): void {
+    this.log.info("Click " + block.id + " (" + block.kind + (singleBlock ? ", single block" : "") + ")");
     if (forceElevenLabs && !this.noticeShown) {
       this.noticeShown = true;
       void vscode.window.showInformationMessage("ElevenLabs playback arrives in Sprint 3. The Edge voice is used for now.");
     }
-    void this.controller.playFrom(block.id, level);
+    void this.controller.playFrom(block.id, level, singleBlock);
   }
 
   onControl(action: "pause" | "resume" | "stop" | "next" | "previous"): void {

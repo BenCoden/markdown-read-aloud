@@ -11,7 +11,7 @@ import type { BlockSummary, HostToReader, ReaderToHost } from "./messages";
 
 export interface ReaderEvents {
   onBlocksChanged(blocks: BlockModel[]): void;
-  onClickBlock(block: BlockModel, level: ReadLevel | undefined, forceElevenLabs: boolean): void;
+  onClickBlock(block: BlockModel, level: ReadLevel | undefined, forceElevenLabs: boolean, singleBlock: boolean): void;
   onControl(action: "pause" | "resume" | "stop" | "next" | "previous"): void;
   onSetRate(rate: number): void;
   onEnded(blockId: string): void;
@@ -188,7 +188,7 @@ export class ReaderPanel implements PlaybackSink {
       case "clickBlock": {
         const block = this.findBlock(message.blockId);
         if (block !== undefined) {
-          this.events.onClickBlock(block, message.level, message.forceElevenLabs);
+          this.events.onClickBlock(block, message.level, message.forceElevenLabs, message.singleBlock === true);
         }
         return;
       }
