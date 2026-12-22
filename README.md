@@ -1,78 +1,52 @@
 # Markdown Read Aloud
 
-Click-to-read text-to-speech for Markdown in VS Code, built for listening to long AI-generated replies. C# and XML code blocks are read as plain English instead of raw symbols.
+Listen to Markdown in VS Code. Click any paragraph, heading or list item, and it reads from there to the end, using free Microsoft Edge neural voices. Built for getting through long AI-generated replies quickly.
 
-Windows only. Status: Sprint 1 (Edge voice playback and click-to-read). See [docs/requirements.md](docs/requirements.md) for the full requirements and sprint plan.
+Windows only. Pre-release.
 
-## What Works Now
+## Features
 
-- A Read Aloud icon in the editor toolbar for Markdown files
-- The Reader panel: rendered Markdown, a floating, draggable debug-style toolbar, and click-to-read
-- Click any heading, paragraph, list item, quote, table or code block: reading starts there and continues forward
-- Play/pause, stop, previous/next block, and speed from 0.5× to 2.5× (applied at playback, never re-generated)
-- Free Microsoft Edge neural voices (default `en-US-AndrewNeural`) on the current Edge endpoint, with automatic retries
-- The next 2 blocks are generated ahead and preloaded so playback continues without a gap
-- Every generated block is cached on disk; replaying, re-clicking or reopening the same text is instant and makes no request
-- Prose rules: link text only, bare URLs read as "link", image alt text, inline code spoken as words, tables announced
-- Code blocks are announced ("C# code block, 14 lines"); other languages are announced as skipped. Plain-English C# and XML reading comes in Sprint 2
-- Read Clipboard and Read Selection start reading immediately
-- The Reader re-renders when the file changes and keeps your place if the current block still exists
-- The settings sidebar (Activity Bar), including a write-only ElevenLabs key stored in SecretStorage
+- **Click-to-read.** Open a Markdown file, click the speaker icon in the editor toolbar, then click any block in the Reader. Reading continues on its own.
+- **Floating toolbar.** Play/pause, stop, previous/next block and speed (0.5× to 2.5×). Drag it anywhere.
+- **Free neural voices.** 309 Microsoft Edge voices, picked from a dropdown in the Read Aloud sidebar. The default is Andrew (en-US).
+- **Reads Markdown naturally.** Link text only, bare URLs read as "link", image descriptions, `GetOrderById` read as "Get Order By I D", and tables announced ("Table, 3 rows, 2 columns").
+- **Code blocks are announced.** "C# code block, 14 lines." Other languages are announced as skipped. Plain-English reading of C# and XML is coming.
+- **Read Clipboard.** Paste a reply straight into the Reader without saving a file.
+- **Instant replay.** Every block is cached, so replaying or reopening the same text doesn't fetch it again.
+- **Keeps your place.** Play resumes where you stopped. The Reader updates when you edit the file.
 
-ElevenLabs playback is Sprint 3. Word highlighting is Sprint 2 (word timings are already collected).
+## Keys
 
-## Develop
+| Action | Key |
+|--|--|
+| Play / pause | `Space` in the Reader, or `Ctrl+Alt+R` anywhere |
+| Previous / next block | `←` / `→` in the Reader |
+| Stop | `Esc` in the Reader |
 
-```powershell
-npm install
-npm run build        # or: npm run watch
-npm run typecheck
-npm run test:unit
-```
-
-Press `F5` in VS Code to launch an Extension Development Host. It opens the `docs` folder; open `requirements.md` and click the Read Aloud icon.
-
-## Install Locally
-
-```powershell
-npx @vscode/vsce package --no-dependencies
-code --install-extension markdown-read-aloud-0.0.1.vsix
-```
-
-CI also uploads a `.vsix` artifact on every push to `main`.
+Audio starts after your first click or key press in the Reader. VS Code only allows sound after you interact with the panel.
 
 ## Commands
 
-| Command | Default key |
-|--|--|
-| Read Aloud: Open Reader | Editor toolbar icon |
-| Read Aloud: Read Clipboard | |
-| Read Aloud: Read Selection | Editor context menu |
-| Read Aloud: Play / Pause | `Ctrl+Alt+R` |
-| Read Aloud: Stop / Next Block / Previous Block | `Esc` / `→` / `←` in the Reader |
-| Read Aloud: Use ElevenLabs for This Session | |
-| Read Aloud: Set ElevenLabs API Key | |
-| Read Aloud: Clear Audio Cache | |
+- Read Aloud: Open Reader
+- Read Aloud: Read Clipboard
+- Read Aloud: Read Selection
+- Read Aloud: Play / Pause, Stop, Next Block, Previous Block
+- Read Aloud: Clear Audio Cache
 
-In the Reader, `Ctrl+click` a block to read just that block with ElevenLabs.
+## Settings
 
-## Project Layout
+Open the Read Aloud icon in the Activity Bar for voice, speed, highlighting, code-block and cache settings. Everything is also under `readAloud.*` in VS Code settings.
 
-```
-src/
-  extension.ts            composition root (manual wiring, no DI container)
-  config/                 SettingsStore (configuration + SecretStorage)
-  markdown/               MarkdownPipeline, HtmlRenderer, LanguageDetector
-  speech/                 ProseSpeaker, SpeechPlanner, Names; C# and XML speakers come next
-  tts/                    TtsProvider, EdgeProvider, SynthesisService (cache + in-flight dedupe), BudgetGuard
-  cache/                  CacheKey, AudioCache
-  playback/               PlaybackController (click-to-read queue), ReaderSynthesizer
-  ui/                     ReaderPanel, SettingsViewProvider, StatusBar, messages
-webview/
-  reader/                 Reader page + floating toolbar
-  settings/               settings sidebar page
-test/
-  unit/                   Mocha unit tests (no VS Code needed)
-  golden/                 C# and XML speaking fixtures (Sprint 2+)
-docs/requirements.md      product requirements and technical spec
-```
+## Privacy
+
+The text you play is sent to Microsoft's Edge text-to-speech service to generate audio. Audio is cached on your computer. The extension collects no telemetry.
+
+## Known Limits
+
+- The Edge voice relies on Microsoft's free Read Aloud service. It can be slow (1 to 8 seconds per block on a cold request) and may change without notice.
+- Only the current block is highlighted. Word highlighting is coming.
+- ElevenLabs voices aren't playable yet.
+
+## Troubleshooting
+
+Errors and playback events are logged under View → Output → "Read Aloud".

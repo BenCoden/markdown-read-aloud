@@ -4,7 +4,6 @@
   "description": "Click-to-read text-to-speech for Markdown, with plain-English reading of C# and XML code blocks.",
   "version": "0.1.5",
   "publisher": "bencoden",
-  "private": true,
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -340,5 +339,10 @@
     "remark-parse": "^11.0.0",
     "remark-rehype": "^11.1.1",
     "unified": "^11.0.5"
+  },
+  "preview": true,
+  "galleryBanner": {
+    "color": "#1E4078",
+    "theme": "dark"
   }
 }
