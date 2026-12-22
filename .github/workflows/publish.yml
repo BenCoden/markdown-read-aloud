@@ -1,0 +1,35 @@
+name: Publish
+
+# Manual only. Publishes to the Visual Studio Marketplace with Trusted Publishing (OIDC), so no
+# token is stored in the repo. Requires a Trusted Publishing policy on the "bencoden" publisher
+# for repository BenCoden/markdown-read-aloud and workflow publish.yml (see docs/publishing.md).
+
+on:
+  workflow_dispatch:
+    inputs:
+      prerelease:
+        description: "Publish as a pre-release"
+        type: boolean
+        default: true
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test:unit
+      - name: Publish (pre-release)
+        if: ${{ inputs.prerelease }}
+        run: npx @vscode/vsce@latest publish --oidc --pre-release --no-dependencies
+      - name: Publish (release)
+        if: ${{ !inputs.prerelease }}
+        run: npx @vscode/vsce@latest publish --oidc --no-dependencies
