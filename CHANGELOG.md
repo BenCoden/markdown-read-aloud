@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.5
+
+- Play now always does something: it resumes a paused block, continues from the block you stopped on, or starts at
+  the top before anything was read or after reading finished. Play after a playback error retries that block.
+- Pressing Play while a block is loading cancels it.
+- Clicks, controls, block endings and state changes are written to the Read Aloud log.
+
 ## 0.1.4
 
 - Fix: reading stopped after the first block with "play() can only be initiated by a user gesture". The Reader now

@@ -32,6 +32,8 @@ export class PlaybackController {
   private blocks: BlockModel[] = [];
   private index = -1;
   private startIndex = -1;
+  /** Where Play starts when nothing is playing: the block you stopped on, or -1 for the top. */
+  private resumeIndex = -1;
   private generation = 0;
   private status: PlaybackStatus = "idle";
   private rate = 1;
@@ -59,11 +61,13 @@ export class PlaybackController {
   setBlocks(blocks: BlockModel[]): void {
     const currentId = this.currentBlockId;
     const startId = blockIdAt(this.blocks, this.startIndex);
+    const resumeId = blockIdAt(this.blocks, this.resumeIndex);
     const wasActive = this.status !== "idle";
     this.blocks = blocks;
     this.preloaded.clear();
     this.index = findIndex(blocks, currentId);
     this.startIndex = findIndex(blocks, startId);
+    this.resumeIndex = findIndex(blocks, resumeId);
     if (wasActive && this.index < 0) {
       this.stop();
     }
@@ -87,16 +91,22 @@ export class PlaybackController {
     this.sink.pause();
   }
 
+  /**
+   * Play button: resumes a paused block; when nothing is playing, starts at the block you stopped on,
+   * or at the top of the document after reading finished or before anything was played.
+   */
   async resume(): Promise<void> {
     if (this.status === "paused") {
       this.setStatus("playing");
       this.sink.resume();
       return;
     }
-    if (this.status === "idle" && this.startIndex >= 0) {
-      // After stop, play starts again from the block that was clicked.
-      await this.playIndex(this.startIndex);
+    if (this.status !== "idle" || this.blocks.length === 0) {
+      return;
     }
+    const target = this.resumeIndex >= 0 ? this.resumeIndex : 0;
+    this.startIndex = target;
+    await this.playIndex(target);
   }
 
   async toggle(): Promise<void> {
@@ -107,10 +117,13 @@ export class PlaybackController {
     await this.resume();
   }
 
+  /** Stops playback and remembers the current block, so Play continues from it. */
   stop(): void {
     this.generation++;
     this.sink.stop();
-    this.index = this.startIndex;
+    if (this.index >= 0) {
+      this.resumeIndex = this.index;
+    }
     this.setStatus("idle");
   }
 
@@ -140,20 +153,22 @@ export class PlaybackController {
     }
     const target = this.nextPlayable(this.index + 1, 1);
     if (target < 0) {
+      // Finished the document: Play starts again at the top.
       this.generation++;
-      this.index = this.startIndex;
+      this.resumeIndex = -1;
       this.setStatus("idle");
       return;
     }
     await this.playIndex(target);
   }
 
-  /** The Reader could not play the audio file. */
+  /** The Reader could not play the audio file. Play retries the same block. */
   onPlaybackError(blockId: string, message: string): void {
     if (blockId !== this.currentBlockId) {
       return;
     }
     this.generation++;
+    this.resumeIndex = this.index;
     this.setStatus("idle");
     this.sink.error("Playback failed: " + message);
   }
@@ -163,7 +178,7 @@ export class PlaybackController {
     const generation = ++this.generation;
     this.sink.stop();
     if (target < 0) {
-      this.index = this.startIndex;
+      this.resumeIndex = -1;
       this.setStatus("idle");
       return;
     }
@@ -180,6 +195,7 @@ export class PlaybackController {
       if (generation !== this.generation) {
         return;
       }
+      this.resumeIndex = target;
       this.setStatus("idle");
       this.sink.error("Could not synthesize speech: " + describe(error));
       return;

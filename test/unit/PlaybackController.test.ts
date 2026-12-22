@@ -130,13 +130,33 @@ describe("PlaybackController", function () {
     assert.ok(sink.log.includes("resume"));
   });
 
-  it("stop resets to the clicked block; play starts there again (E1-3)", async function () {
+  it("Play after stop continues from the block you stopped on", async function () {
     await controller.playFrom("b");
     await controller.onEnded("b");
     controller.stop();
     assert.equal(controller.currentStatus, "idle");
     await controller.resume();
-    assert.deepEqual(sink.plays(), ["play b @1", "play c @1", "play b @1"]);
+    assert.deepEqual(sink.plays(), ["play b @1", "play c @1", "play c @1"]);
+  });
+
+  it("Play before anything was clicked starts at the top", async function () {
+    await controller.resume();
+    assert.deepEqual(sink.plays(), ["play a @1"]);
+  });
+
+  it("Play after reading finished starts at the top", async function () {
+    await controller.playFrom("d");
+    await controller.onEnded("d");
+    assert.equal(controller.currentStatus, "idle");
+    await controller.resume();
+    assert.deepEqual(sink.plays(), ["play d @1", "play a @1"]);
+  });
+
+  it("Play after a playback error retries the same block", async function () {
+    await controller.playFrom("c");
+    controller.onPlaybackError("c", "blocked");
+    await controller.resume();
+    assert.deepEqual(sink.plays(), ["play c @1", "play c @1"]);
   });
 
   it("next and previous skip silent blocks (E1-4)", async function () {

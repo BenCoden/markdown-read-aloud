@@ -249,6 +249,10 @@ function buildToolbar(): Toolbar {
   root.addEventListener("pointerdown", unlockAudio);
 
   function onPlayClick(): void {
+    if (status === "loading") {
+      sendControl("stop");
+      return;
+    }
     sendControl(status === "playing" ? "pause" : "resume");
   }
   function onStopClick(): void {

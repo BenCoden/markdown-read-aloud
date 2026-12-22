@@ -59,7 +59,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const sink = new ReaderSink(statusBar, session, log);
   const controller = new PlaybackController(synthesizer, sink, 2);
   controller.setRate(settings.read().speed);
-  const events = new ReaderEventHandler(controller, session, settings);
+  const events = new ReaderEventHandler(controller, session, settings, log);
 
   function openReader(): ReaderPanel {
     const reader = ReaderPanel.show(context.extensionUri, cacheUri, events);
@@ -227,6 +227,7 @@ class ReaderSink implements PlaybackSink {
   }
 
   state(status: PlaybackStatus, blockId: string | undefined): void {
+    this.log.info("State " + status + (blockId !== undefined ? " at " + blockId : ""));
     this.statusBar.update(status, this.session.elevenLabsEnabled ? "ElevenLabs" : "Edge");
     ReaderPanel.active?.state(status, blockId);
   }
@@ -245,7 +246,8 @@ class ReaderEventHandler implements ReaderEvents {
   constructor(
     private readonly controller: PlaybackController,
     private readonly session: SessionState,
-    private readonly settings: SettingsStore
+    private readonly settings: SettingsStore,
+    private readonly log: vscode.LogOutputChannel
   ) {}
 
   onBlocksChanged(blocks: BlockModel[]): void {
@@ -258,6 +260,7 @@ class ReaderEventHandler implements ReaderEvents {
   }
 
   onClickBlock(block: BlockModel, level: ReadLevel | undefined, forceElevenLabs: boolean): void {
+    this.log.info("Click " + block.id + " (" + block.kind + ")");
     if (forceElevenLabs && !this.noticeShown) {
       this.noticeShown = true;
       void vscode.window.showInformationMessage("ElevenLabs playback arrives in Sprint 3. The Edge voice is used for now.");
@@ -266,6 +269,7 @@ class ReaderEventHandler implements ReaderEvents {
   }
 
   onControl(action: "pause" | "resume" | "stop" | "next" | "previous"): void {
+    this.log.info("Control " + action + " (status " + this.controller.currentStatus + ")");
     switch (action) {
       case "pause":
         this.controller.pause();
@@ -290,6 +294,7 @@ class ReaderEventHandler implements ReaderEvents {
   }
 
   onEnded(blockId: string): void {
+    this.log.info("Ended " + blockId);
     void this.controller.onEnded(blockId);
   }
 

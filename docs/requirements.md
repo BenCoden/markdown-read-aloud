@@ -73,7 +73,7 @@ Priority: P0 = MVP, P1 = v1 release, P2 = nice to have. Size: S / M / L / XL.
 Acceptance criteria:
 
 - E1-2: Given a rendered document, when I click a paragraph, then audio for that paragraph starts within 1.5 s (Edge voice, cold cache) and the next block plays without a gap of more than 300 ms.
-- E1-3: Pause keeps the exact position. Resume continues from that position. Stop resets to the clicked block.
+- E1-3: Pause keeps the exact position. Resume continues from that position. Play after Stop continues from the block you stopped on; Play before anything was read, or after reading finished, starts at the top. (Changed in 0.1.5 at the product owner's request.)
 - E1-6: A speed change applies to the playing audio immediately and makes no new API call.
 - E1-7: Editing a block invalidates only that block's queued audio.
 
