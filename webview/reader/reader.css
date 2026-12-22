@@ -66,8 +66,10 @@ body {
   transform: translateX(-50%);
   z-index: 10;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
+  max-width: min(560px, calc(100vw - 32px));
   padding: 4px 8px;
   background: var(--vscode-debugToolBar-background, var(--vscode-editorWidget-background));
   border: 1px solid var(--vscode-debugToolBar-border, var(--vscode-widget-border, transparent));
@@ -121,6 +123,12 @@ button.level {
 }
 
 .toolbar .note {
+  flex-basis: 100%;
   font-size: 12px;
+  line-height: 1.4;
   color: var(--vscode-errorForeground);
+}
+
+.toolbar .note:empty {
+  display: none;
 }

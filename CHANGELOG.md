@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+- Edge voice now uses @andresaya/edge-tts and the current Edge endpoint (api.msedgeservices.com). The previous
+  library's older endpoint dropped 40-80% of requests; the new one succeeded 10 of 10 in testing.
+- Toolbar error messages wrap onto their own line instead of squeezing the toolbar.
+
 ## 0.1.0 (Sprint 1)
 
 - Edge neural voice playback with word timings, persistent connection and retry on dropped streams

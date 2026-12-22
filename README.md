@@ -10,7 +10,7 @@ Windows only. Status: Sprint 1 (Edge voice playback and click-to-read). See [doc
 - The Reader panel: rendered Markdown, a floating, draggable debug-style toolbar, and click-to-read
 - Click any heading, paragraph, list item, quote, table or code block: reading starts there and continues forward
 - Play/pause, stop, previous/next block, and speed from 0.5× to 2.5× (applied at playback, never re-generated)
-- Free Microsoft Edge neural voices (default `en-US-AndrewNeural`), with automatic retries on a fresh connection
+- Free Microsoft Edge neural voices (default `en-US-AndrewNeural`) on the current Edge endpoint, with automatic retries
 - The next 2 blocks are generated ahead and preloaded so playback continues without a gap
 - Every generated block is cached on disk; replaying, re-clicking or reopening the same text is instant and makes no request
 - Prose rules: link text only, bare URLs read as "link", image alt text, inline code spoken as words, tables announced

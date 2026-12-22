@@ -248,7 +248,7 @@ MVP (internal use) = end of Sprint 2. v1.0 = end of Sprint 5.
 | C# parsing | `web-tree-sitter` + `tree-sitter-c-sharp.wasm` (error-tolerant for snippets) |
 | XML parsing | `saxes` (streaming, tolerant). Fragments are wrapped in a synthetic root before parsing. |
 | Sentence splitting | `Intl.Segmenter` with `granularity: "sentence"` |
-| Edge voice | `msedge-tts` ([npm](https://www.npmjs.com/package/msedge-tts)) |
+| Edge voice | `@andresaya/edge-tts` ([GitHub](https://github.com/andresayac/edge-tts)), current endpoint `api.msedgeservices.com`. Replaced `msedge-tts` in 0.1.1 after its older endpoint dropped 40–80% of requests. |
 | Windows voice | PowerShell + `System.Speech.Synthesis.SpeechSynthesizer` (child process) |
 | ElevenLabs | Direct HTTPS calls (no SDK needed) |
 | Tests | Mocha via `@vscode/test-cli` / `@vscode/test-electron`; plain unit tests for pure modules |
@@ -664,7 +664,7 @@ Stop or cancel stops playback only. It does not abort an in-flight ElevenLabs re
 
 Edge (default):
 
-- `msedge-tts` with `wordBoundaryEnabled: true` and `sentenceBoundaryEnabled: true`. Output `WEBM_24KHZ_16BIT_MONO_OPUS`. Boundary offsets come in 100-ns ticks; convert to ms by dividing by 10,000 ([msedge-tts README](https://unpkg.com/msedge-tts@2.1.1/README.md)).
+- `@andresaya/edge-tts` `generate()` returns audio plus word boundaries in one call. Output `WEBM_24KHZ_16BIT_MONO_OPUS`. Boundary offsets come in 100-ns ticks; convert to ms by dividing by 10,000 ([msedge-tts README](https://unpkg.com/msedge-tts@2.1.1/README.md)).
 - Prosody `rate` stays at 1.0; speed is handled at playback.
 - XML-escape all text before it goes into SSML.
 - Risk: this is the unofficial Edge Read Aloud endpoint. It changed in December 2025 (an Edge user agent became required) and the library was patched ([msedge-tts README](https://unpkg.com/msedge-tts@2.1.1/README.md)). Pin the version, wrap it behind `TtsProvider`, and fall back to Windows voices on failure.
@@ -744,7 +744,7 @@ Secret (not a setting): `readAloud.elevenLabsKey` in `SecretStorage`. The sideba
 |--|--|--|
 | S1 | Do `web-tree-sitter` and `tree-sitter-c-sharp.wasm` load in the extension host bundle, and how well do they handle Claude-style snippets? | Go/no-go plus a snippet-wrapping strategy |
 | S2 | Does the VS Code webview `<audio>` play WebM/Opus, MP3 and WAV from `asWebviewUri`? | Confirmed formats; if MP3 fails, choose an ElevenLabs format that plays or decode with Web Audio |
-| S3 | `msedge-tts` stability: latency, word-boundary accuracy, behavior on a 3,000-character block | Chunking limit per request |
+| S3 | Edge library stability (answered in 0.1.1: `msedge-tts` 6/10, `@andresaya/edge-tts` 10/10 from a home connection): latency, word-boundary accuracy, behavior on a 3,000-character block | Chunking limit per request |
 | S4 | Accuracy of Windows `SpeakProgress` timings for highlighting | Use for word highlight, or sentence-only |
 | S5 | ElevenLabs `with-timestamps` alignment → word-timing conversion, using a stub fixture (one real call total) | Conversion function plus a fixture for tests |
 
