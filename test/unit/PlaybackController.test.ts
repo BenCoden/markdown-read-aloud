@@ -144,6 +144,79 @@ describe("PlaybackController", function () {
     assert.deepEqual(sink.plays(), ["play a @1", "play b @1", "play c @1"]);
   });
 
+  describe("live mode (Claude chat)", function () {
+    beforeEach(function () {
+      controller.setFollowLive(true);
+      controller.setBlocks([block("a"), block("b")]);
+    });
+
+    it("waits at the end, then reads new text as it arrives", async function () {
+      await controller.playFrom("b");
+      await controller.onEnded("b");
+      assert.equal(controller.currentStatus, "idle");
+      assert.equal(controller.isWaitingForMore, true);
+      controller.setBlocks([block("a"), block("b"), block("c")]);
+      await settle();
+      assert.deepEqual(sink.plays(), ["play b @1", "play c @1"]);
+      assert.equal(controller.isWaitingForMore, false);
+    });
+
+    it("reads a new reply from the top when the text is replaced", async function () {
+      await controller.playFrom("b");
+      await controller.onEnded("b");
+      controller.setBlocks([block("x"), block("y")]);
+      await settle();
+      assert.deepEqual(sink.plays(), ["play b @1", "play x @1"]);
+    });
+
+    it("keeps waiting when the new text adds nothing to read", async function () {
+      await controller.playFrom("b");
+      await controller.onEnded("b");
+      controller.setBlocks([block("a"), block("b"), block("silent", true)]);
+      await settle();
+      assert.deepEqual(sink.plays(), ["play b @1"]);
+      assert.equal(controller.isWaitingForMore, true);
+    });
+
+    it("does not continue after Stop", async function () {
+      await controller.playFrom("b");
+      await controller.onEnded("b");
+      controller.stop();
+      controller.setBlocks([block("a"), block("b"), block("c")]);
+      await settle();
+      assert.deepEqual(sink.plays(), ["play b @1"]);
+    });
+
+    it("does not continue while paused; Play then picks up new text in order", async function () {
+      await controller.playFrom("a");
+      controller.pause();
+      controller.setBlocks([block("a"), block("b"), block("c")]);
+      await settle();
+      assert.deepEqual(sink.plays(), ["play a @1"]);
+      await controller.resume();
+      await controller.onEnded("a");
+      await controller.onEnded("b");
+      assert.deepEqual(sink.plays(), ["play a @1", "play b @1", "play c @1"]);
+    });
+
+    it("switches to a new reply that replaces the text mid-read", async function () {
+      await controller.playFrom("a");
+      controller.setBlocks([block("x"), block("y")]);
+      await settle();
+      assert.deepEqual(sink.plays(), ["play a @1", "play x @1"]);
+    });
+
+    it("finishes normally once live mode is off", async function () {
+      controller.setFollowLive(false);
+      await controller.playFrom("b");
+      await controller.onEnded("b");
+      assert.equal(controller.isWaitingForMore, false);
+      controller.setBlocks([block("a"), block("b"), block("c")]);
+      await settle();
+      assert.deepEqual(sink.plays(), ["play b @1"]);
+    });
+  });
+
   it("goes idle after the last block", async function () {
     await controller.playFrom("d");
     await controller.onEnded("d");

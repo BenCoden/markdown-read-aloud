@@ -91,6 +91,7 @@ export function activate(context: vscode.ExtensionContext): void {
     chatFollower?.dispose();
     chatFollower = undefined;
     chatShown = false;
+    controller.setFollowLive(false);
   }
 
   const replySink: ReplySink = {
@@ -106,6 +107,7 @@ export function activate(context: vscode.ExtensionContext): void {
         return;
       }
       chatShown = true;
+      controller.setFollowLive(true);
       openReader().load(title, markdown);
     }
   };
@@ -224,6 +226,7 @@ export function activate(context: vscode.ExtensionContext): void {
       if (!settings.read().autoOpenReader) {
         return;
       }
+      stopFollowingChat();
       openReader().load(fileName(editor.document.uri), editor.document.getText(), editor.document.uri);
     })
   );

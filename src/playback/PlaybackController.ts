@@ -39,6 +39,10 @@ export class PlaybackController {
   private rate = 1;
   /** Alt+click: read only the clicked block, then stop. */
   private singleBlock = false;
+  /** Live sources (the Claude chat): reaching the end waits for more text instead of finishing. */
+  private followLive = false;
+  /** Set when reading ran off the end of a live source; new text then continues from here. */
+  private waitingAfterId: string | null | undefined;
   private readonly preloaded = new Set<string>();
 
   constructor(
@@ -59,8 +63,26 @@ export class PlaybackController {
     return blockIdAt(this.blocks, this.index);
   }
 
+  /**
+   * Live mode (the Claude chat). When reading reaches the end it waits; when more text arrives it continues
+   * with the first new block, or from the top when the text was replaced by a new reply.
+   * Pause and Stop end the wait, as does turning live mode off.
+   */
+  setFollowLive(followLive: boolean): void {
+    this.followLive = followLive;
+    if (!followLive) {
+      this.waitingAfterId = undefined;
+    }
+  }
+
+  /** True while finished reading a live source and waiting for more text. */
+  get isWaitingForMore(): boolean {
+    return this.waitingAfterId !== undefined;
+  }
+
   /** New document content. Keeps the position if the current block still exists; otherwise stops. */
   setBlocks(blocks: BlockModel[]): void {
+    const waitingAfterId = this.waitingAfterId;
     const currentId = this.currentBlockId;
     const startId = blockIdAt(this.blocks, this.startIndex);
     const resumeId = blockIdAt(this.blocks, this.resumeIndex);
@@ -71,8 +93,29 @@ export class PlaybackController {
     this.startIndex = findIndex(blocks, startId);
     this.resumeIndex = findIndex(blocks, resumeId);
     if (wasActive && this.index < 0) {
+      const wasPlaying = this.status === "playing" || this.status === "loading";
       this.stop();
+      if (this.followLive && wasPlaying) {
+        // A live source replaced the text (a new reply): read the new text from the top.
+        void this.continueAfter(null);
+        return;
+      }
     }
+    if (waitingAfterId !== undefined && this.status === "idle") {
+      void this.continueAfter(waitingAfterId);
+    }
+  }
+
+  /** Continues a live source after `afterId`, or from the top when that block is gone. */
+  private async continueAfter(afterId: string | null): Promise<void> {
+    const afterIndex = afterId === null ? -1 : findIndex(this.blocks, afterId);
+    const target = this.nextPlayable(afterIndex + 1, 1);
+    if (target < 0) {
+      return;
+    }
+    this.waitingAfterId = undefined;
+    this.startIndex = target;
+    await this.playIndex(target);
   }
 
   /**
@@ -89,6 +132,7 @@ export class PlaybackController {
   }
 
   pause(): void {
+    this.waitingAfterId = undefined;
     if (this.status !== "playing") {
       return;
     }
@@ -124,6 +168,7 @@ export class PlaybackController {
 
   /** Stops playback and remembers the current block, so Play continues from it. */
   stop(): void {
+    this.waitingAfterId = undefined;
     this.generation++;
     this.sink.stop();
     if (this.index >= 0) {
@@ -166,10 +211,14 @@ export class PlaybackController {
       return;
     }
     if (target < 0) {
-      // Finished the document: Play starts again at the top.
+      // Finished the document: Play starts again at the top. A live source waits for more text instead.
+      const lastId = this.currentBlockId;
       this.generation++;
       this.resumeIndex = -1;
       this.setStatus("idle");
+      if (this.followLive) {
+        this.waitingAfterId = lastId ?? null;
+      }
       return;
     }
     await this.playIndex(target);
@@ -188,6 +237,7 @@ export class PlaybackController {
 
   private async playIndex(index: number, level?: ReadLevel, singleBlock = false): Promise<void> {
     this.singleBlock = singleBlock;
+    this.waitingAfterId = undefined;
     const target = this.synthesizer.plan(this.blocks[index], level) === undefined ? this.nextPlayable(index + 1, 1) : index;
     const generation = ++this.generation;
     this.sink.stop();

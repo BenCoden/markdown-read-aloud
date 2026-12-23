@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.13
+
+- Claude chat: when reading reaches the end of Claude's reply, the Reader waits and reads new text as Claude adds it, then moves on to Claude's next reply. Pause or Stop ends the wait.
+
 ## 0.1.12
 
 - The Read Aloud sidebar uses native collapsible sections (Voice, Reading, ElevenLabs, Cache), like the Explorer. ElevenLabs and Cache start collapsed. Sections can be collapsed, resized and reordered.
