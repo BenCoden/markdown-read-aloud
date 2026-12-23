@@ -16,6 +16,9 @@ import { PlaybackController } from "./playback/PlaybackController";
 import type { PlaybackSink, PlaybackStatus } from "./playback/PlaybackController";
 import { ReaderSynthesizer } from "./playback/ReaderSynthesizer";
 import { VoiceCatalog } from "./tts/VoiceCatalog";
+import { ClaudeChatFollower } from "./claude/ClaudeChatFollower";
+import type { ReplySink } from "./claude/ClaudeChatFollower";
+import { isClaudeChatViewType } from "./claude/ClaudeTranscript";
 import { firstHeading, isClaudePlanViewType, isMarkdownPreviewViewType, pickPlan, pickSource, previewFileName } from "./ui/PreviewSource";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -78,7 +81,38 @@ export function activate(context: vscode.ExtensionContext): void {
     edge.dispose();
   }
 
+  let chatFollower: ClaudeChatFollower | undefined;
+  let chatShown = false;
+  context.subscriptions.push({ dispose: stopFollowingChat });
+
+  function stopFollowingChat(): void {
+    chatFollower?.dispose();
+    chatFollower = undefined;
+    chatShown = false;
+  }
+
+  const replySink: ReplySink = {
+    showReply: function showReply(title: string, markdown: string): void {
+      // After the first reply, only update an open Reader; closing the Reader stops following the chat.
+      if (chatShown && ReaderPanel.active === undefined) {
+        stopFollowingChat();
+        return;
+      }
+      chatShown = true;
+      openReader().load(title, markdown);
+    }
+  };
+
   registerCommand(context, "readAloud.openReader", async function openReaderCommand(arg?: unknown): Promise<void> {
+    stopFollowingChat();
+    const chatLabel = activeClaudeChatLabel();
+    if (chatLabel !== undefined) {
+      chatFollower = await ClaudeChatFollower.start(chatLabel, replySink, log);
+      if (chatFollower === undefined) {
+        void vscode.window.showWarningMessage("No Claude reply found for this chat yet.");
+      }
+      return;
+    }
     const document = await findMarkdownDocument(arg);
     if (document === undefined) {
       void vscode.window.showWarningMessage("Open a Markdown file first.");
@@ -89,6 +123,7 @@ export function activate(context: vscode.ExtensionContext): void {
   });
 
   registerCommand(context, "readAloud.readClipboard", async function readClipboard(): Promise<void> {
+    stopFollowingChat();
     const text = await vscode.env.clipboard.readText();
     if (text.trim().length === 0) {
       void vscode.window.showWarningMessage("The clipboard is empty.");
@@ -100,6 +135,7 @@ export function activate(context: vscode.ExtensionContext): void {
   });
 
   registerCommand(context, "readAloud.readSelection", function readSelection(): void {
+    stopFollowingChat();
     const editor = vscode.window.activeTextEditor;
     if (editor === undefined || editor.selection.isEmpty) {
       void vscode.window.showWarningMessage("Select some Markdown first.");
@@ -328,6 +364,15 @@ function registerCommand(
   handler: (...args: unknown[]) => unknown
 ): void {
   context.subscriptions.push(vscode.commands.registerCommand(id, handler));
+}
+
+/** The label of the active Claude Code chat tab, or undefined when another tab is active. */
+function activeClaudeChatLabel(): string | undefined {
+  const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
+  if (tab !== undefined && tab.input instanceof vscode.TabInputWebview && isClaudeChatViewType(tab.input.viewType)) {
+    return tab.label;
+  }
+  return undefined;
 }
 
 /**
