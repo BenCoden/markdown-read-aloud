@@ -74,7 +74,9 @@ export function activate(context: vscode.ExtensionContext): void {
   }
 
   context.subscriptions.push(statusBar);
-  context.subscriptions.push(vscode.window.registerWebviewViewProvider(SettingsViewProvider.viewId, settingsView));
+  for (const viewId of SettingsViewProvider.viewIds) {
+    context.subscriptions.push(vscode.window.registerWebviewViewProvider(viewId, settingsView));
+  }
   context.subscriptions.push({ dispose: disposeEdge });
 
   function disposeEdge(): void {

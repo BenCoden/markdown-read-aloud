@@ -57,7 +57,9 @@ const SECTIONS: Section[] = [
 ];
 
 const inputs = new Map<string, HTMLInputElement | HTMLSelectElement>();
-let keyStatus: HTMLElement;
+let keyStatus: HTMLElement | undefined;
+/** Each sidebar view shows one section; VS Code draws the collapsible header. */
+const sectionTitle = root.getAttribute("data-section") ?? "Voice";
 
 render();
 window.addEventListener("message", onHostMessage);
@@ -65,19 +67,15 @@ vscode.postMessage({ type: "ready" });
 
 function render(): void {
   for (const section of SECTIONS) {
-    const details = document.createElement("details");
-    details.open = true;
-    const summary = document.createElement("summary");
-    summary.textContent = section.title;
-    details.appendChild(summary);
-
+    if (section.title !== sectionTitle) {
+      continue;
+    }
     if (section.title === "ElevenLabs") {
-      details.appendChild(buildKeyRow());
+      root.appendChild(buildKeyRow());
     }
     for (const field of section.fields) {
-      details.appendChild(buildRow(field));
+      root.appendChild(buildRow(field));
     }
-    root.appendChild(details);
   }
 }
 
@@ -228,7 +226,9 @@ function onHostMessage(event: MessageEvent<HostToSettings>): void {
       fillVoices([], undefined);
     }
   }
-  keyStatus.textContent = message.hasElevenLabsKey ? "Key saved" : "No key";
+  if (keyStatus !== undefined) {
+    keyStatus.textContent = message.hasElevenLabsKey ? "Key saved" : "No key";
+  }
   for (const section of SECTIONS) {
     for (const field of section.fields) {
       const input = inputs.get(field.valuePath);

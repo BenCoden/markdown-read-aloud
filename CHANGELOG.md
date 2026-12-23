@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.12
+
+- The Read Aloud sidebar uses native collapsible sections (Voice, Reading, ElevenLabs, Cache), like the Explorer. ElevenLabs and Cache start collapsed. Sections can be collapsed, resized and reordered.
+
 ## 0.1.11
 
 - Hover a block in the Reader to show a copy button. It copies that block's Markdown to the clipboard without starting, stopping or moving playback.
