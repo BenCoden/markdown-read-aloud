@@ -59,3 +59,7 @@ The text you play is sent to Microsoft's Edge text-to-speech service to generate
 ## Troubleshooting
 
 Errors and playback events are logged under View → Output → "Read Aloud".
+
+## Support
+
+Markdown Read Aloud is free and open source. If it saves you time, you can [buy me a coffee](https://buymeacoffee.com/bencoden).

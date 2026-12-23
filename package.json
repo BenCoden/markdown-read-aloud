@@ -375,5 +375,8 @@
   "bugs": {
     "url": "https://github.com/BenCoden/markdown-read-aloud/issues"
   },
-  "homepage": "https://github.com/BenCoden/markdown-read-aloud#readme"
+  "homepage": "https://github.com/BenCoden/markdown-read-aloud#readme",
+  "sponsor": {
+    "url": "https://buymeacoffee.com/bencoden"
+  }
 }
