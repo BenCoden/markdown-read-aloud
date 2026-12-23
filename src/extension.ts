@@ -371,7 +371,7 @@ interface PlanFile {
 
 /**
  * Claude Code's plan panel shows a plan saved in its plans folder
- * (%USERPROFILE%\\.claude\\plans, or CLAUDE_CONFIG_DIR\\plans). The tab title is the plan's heading.
+ * (%USERPROFILE%/.claude/plans, or CLAUDE_CONFIG_DIR/plans). The tab title is the plan's heading.
  */
 async function findClaudePlan(label: string): Promise<vscode.TextDocument | undefined> {
   const configDir = process.env.CLAUDE_CONFIG_DIR ?? path.join(os.homedir(), ".claude");
