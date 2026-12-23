@@ -115,10 +115,11 @@ export function activate(context: vscode.ExtensionContext): void {
   registerCommand(context, "readAloud.openReader", async function openReaderCommand(arg?: unknown): Promise<void> {
     stopFollowingChat();
     const chatLabel = activeClaudeChatLabel();
+    log.info("Open Reader: " + describeTab(targetTab()));
     if (chatLabel !== undefined) {
       chatFollower = await ClaudeChatFollower.start(chatLabel, replySink, log);
       if (chatFollower === undefined) {
-        void vscode.window.showWarningMessage("No Claude reply found for this chat yet.");
+        void vscode.window.showWarningMessage("No Claude chat transcript found. Check View > Output > Read Aloud.");
       }
       return;
     }
@@ -376,9 +377,48 @@ function registerCommand(
   context.subscriptions.push(vscode.commands.registerCommand(id, handler));
 }
 
+/**
+ * The tab the command acts on: the active tab of the focused group. When that group is empty
+ * (for example after closing the Reader beside it), the first visible tab the Reader can read.
+ * Clicking a title-bar button doesn't move focus to that tab's group.
+ */
+function targetTab(): vscode.Tab | undefined {
+  const active = vscode.window.tabGroups.activeTabGroup.activeTab;
+  if (active !== undefined) {
+    return active;
+  }
+  for (const group of vscode.window.tabGroups.all) {
+    const tab = group.activeTab;
+    if (tab !== undefined && isReadableTab(tab)) {
+      return tab;
+    }
+  }
+  return undefined;
+}
+
+function describeTab(tab: vscode.Tab | undefined): string {
+  if (tab === undefined) {
+    return "no active tab";
+  }
+  const input = tab.input;
+  const kind = input instanceof vscode.TabInputWebview ? "webview " + input.viewType : input instanceof vscode.TabInputText ? "text " + input.uri.fsPath : "other";
+  return "\"" + tab.label + "\" (" + kind + ")";
+}
+
+function isReadableTab(tab: vscode.Tab): boolean {
+  if (tab.input instanceof vscode.TabInputText) {
+    return tab.input.uri.path.toLowerCase().endsWith(".md");
+  }
+  if (tab.input instanceof vscode.TabInputWebview) {
+    const viewType = tab.input.viewType;
+    return isClaudeChatViewType(viewType) || isClaudePlanViewType(viewType) || isMarkdownPreviewViewType(viewType);
+  }
+  return false;
+}
+
 /** The label of the active Claude Code chat tab, or undefined when another tab is active. */
 function activeClaudeChatLabel(): string | undefined {
-  const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
+  const tab = targetTab();
   if (tab !== undefined && tab.input instanceof vscode.TabInputWebview && isClaudeChatViewType(tab.input.viewType)) {
     return tab.label;
   }
@@ -402,7 +442,7 @@ async function findMarkdownDocument(arg: unknown): Promise<vscode.TextDocument |
     return editor.document;
   }
 
-  const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
+  const tab = targetTab();
   if (tab === undefined) {
     return undefined;
   }

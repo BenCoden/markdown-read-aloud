@@ -29,11 +29,15 @@ interface TranscriptRecord {
   readonly message?: { readonly id?: unknown; readonly content?: unknown };
 }
 
-/** Claude's latest reply in a transcript, or undefined when Claude hasn't said anything yet. */
+/**
+ * Claude's latest reply in a transcript, or undefined when Claude hasn't written any text yet.
+ * While Claude is still working on a new prompt with no text yet (only tool calls), the previous reply is returned.
+ */
 export function latestReply(jsonl: string): LatestReply | undefined {
   let prompt: string | undefined;
   let parts: string[] = [];
   let seen = new Set<string>();
+  let previous: LatestReply | undefined;
 
   for (const record of parseRecords(jsonl)) {
     if (record.isSidechain === true || record.isMeta === true) {
@@ -42,6 +46,9 @@ export function latestReply(jsonl: string): LatestReply | undefined {
     if (record.type === "user") {
       const text = promptText(record.message?.content);
       if (text !== undefined) {
+        if (parts.length > 0) {
+          previous = { prompt: prompt, markdown: parts.join("\n\n") };
+        }
         prompt = text;
         parts = [];
         seen = new Set<string>();
@@ -63,7 +70,7 @@ export function latestReply(jsonl: string): LatestReply | undefined {
   }
 
   if (parts.length === 0) {
-    return undefined;
+    return previous;
   }
   return { prompt: prompt, markdown: parts.join("\n\n") };
 }
@@ -95,16 +102,25 @@ export function isClaudeChatViewType(viewType: string): boolean {
 export interface TranscriptCandidate {
   readonly title: string | undefined;
   readonly modified: number;
+  /** True when Claude has written text in it. Defaults to true. */
+  readonly hasReply?: boolean;
 }
 
-/** The newest transcript whose title matches the tab label, or else the newest transcript. */
+/**
+ * The newest transcript whose title matches the tab label; else the newest one with a reply from Claude;
+ * else the newest transcript.
+ */
 export function pickTranscript<T extends TranscriptCandidate>(label: string, transcripts: readonly T[]): T | undefined {
   const wanted = collapse(label).replace(/…$/, "").trimEnd();
   let newestMatch: T | undefined;
+  let newestWithReply: T | undefined;
   let newest: T | undefined;
   for (const transcript of transcripts) {
     if (newest === undefined || transcript.modified > newest.modified) {
       newest = transcript;
+    }
+    if (transcript.hasReply !== false && (newestWithReply === undefined || transcript.modified > newestWithReply.modified)) {
+      newestWithReply = transcript;
     }
     if (transcript.title !== undefined && wanted.length > 0 && collapse(transcript.title).startsWith(wanted)) {
       if (newestMatch === undefined || transcript.modified > newestMatch.modified) {
@@ -112,7 +128,7 @@ export function pickTranscript<T extends TranscriptCandidate>(label: string, tra
       }
     }
   }
-  return newestMatch ?? newest;
+  return newestMatch ?? newestWithReply ?? newest;
 }
 
 function parseRecords(jsonl: string): TranscriptRecord[] {

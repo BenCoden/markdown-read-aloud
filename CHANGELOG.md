@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.14
+
+- Fix: after closing the Reader, the button on the Claude chat could say "No Claude reply found". While Claude is working with tools only, the Reader shows the previous reply; it prefers chats that have replies; and with no reply yet it opens and waits.
+- Fix: the title-bar button works when the focused editor group is empty, for example right after closing the Reader.
+- The Read Aloud log records which tab and transcript each Open Reader used.
+
 ## 0.1.13
 
 - Claude chat: when reading reaches the end of Claude's reply, the Reader waits and reads new text as Claude adds it, then moves on to Claude's next reply. Pause or Stop ends the wait.

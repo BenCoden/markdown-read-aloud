@@ -62,6 +62,17 @@ describe("latestReply", function () {
     assert.equal(latestReply(jsonl)?.prompt, "Block prompt");
   });
 
+  it("keeps the previous reply while Claude works on a new prompt with tool calls only", function () {
+    const jsonl = [
+      user("First"),
+      assistant("m1", [{ type: "text", text: "First answer" }]),
+      user("Second"),
+      assistant("m2", [{ type: "tool_use", id: "t1", name: "Grep", input: {} }]),
+      user([{ type: "tool_result", tool_use_id: "t1", content: "hits" }])
+    ].join("\n");
+    assert.deepEqual(latestReply(jsonl), { prompt: "First", markdown: "First answer" });
+  });
+
   it("returns undefined before Claude replies", function () {
     assert.equal(latestReply([user("Hello")].join("\n")), undefined);
     assert.equal(latestReply(""), undefined);
@@ -102,5 +113,12 @@ describe("Claude chat helpers", function () {
     assert.equal(pickTranscript("Development Chat", [a, b, c])?.id, "b");
     assert.equal(pickTranscript("Something long that was cut…", [a, b, c])?.id, "c");
     assert.equal(pickTranscript("Claude Code", []), undefined);
+  });
+
+  it("skips newer transcripts with no reply when no title matches", function () {
+    const chat = { title: "Development Chat", modified: 2, hasReply: true, id: "chat" };
+    const empty = { title: undefined, modified: 8, hasReply: false, id: "empty" };
+    assert.equal(pickTranscript("Claude Code", [chat, empty])?.id, "chat");
+    assert.equal(pickTranscript("Claude Code", [empty])?.id, "empty");
   });
 });

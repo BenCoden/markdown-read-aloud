@@ -12,7 +12,10 @@ interface TranscriptFile {
   readonly uri: vscode.Uri;
   readonly title: string | undefined;
   readonly modified: number;
+  readonly hasReply: boolean;
 }
+
+const WAITING_MARKDOWN = "Waiting for Claude's reply…";
 
 /**
  * Follows one Claude Code chat transcript and shows Claude's latest reply.
@@ -36,12 +39,13 @@ export class ClaudeChatFollower implements vscode.Disposable {
     if (transcript === undefined) {
       return undefined;
     }
-    log.info("Claude chat transcript: " + transcript.uri.fsPath);
+    log.info("Claude chat \"" + tabLabel + "\": transcript " + transcript.uri.fsPath + " (title " + JSON.stringify(transcript.title ?? null) + ")");
     const follower = new ClaudeChatFollower(transcript.uri, "Claude: " + (transcript.title ?? tabLabel), sink, log);
     const shown = await follower.refresh();
     if (!shown) {
-      follower.dispose();
-      return undefined;
+      // No text from Claude yet: open the Reader anyway and fill it in when the reply arrives.
+      follower.lastMarkdown = WAITING_MARKDOWN;
+      sink.showReply(follower.title, WAITING_MARKDOWN);
     }
     follower.watch();
     return follower;
@@ -168,7 +172,7 @@ async function listTranscripts(root: vscode.Uri, folders: readonly string[]): Pr
   for (const item of stats.slice(0, MAX_TRANSCRIPTS_READ)) {
     try {
       const text = new TextDecoder().decode(await vscode.workspace.fs.readFile(item.uri));
-      files.push({ uri: item.uri, title: transcriptTitle(text), modified: item.modified });
+      files.push({ uri: item.uri, title: transcriptTitle(text), modified: item.modified, hasReply: latestReply(text) !== undefined });
     } catch {
       // Skip files that can't be read.
     }
