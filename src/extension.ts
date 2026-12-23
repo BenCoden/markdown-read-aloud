@@ -16,7 +16,9 @@ import { PlaybackController } from "./playback/PlaybackController";
 import type { PlaybackSink, PlaybackStatus } from "./playback/PlaybackController";
 import { ReaderSynthesizer } from "./playback/ReaderSynthesizer";
 import { VoiceCatalog } from "./tts/VoiceCatalog";
-import { isMarkdownPreviewViewType, pickSource, previewFileName } from "./ui/PreviewSource";
+import { firstHeading, isClaudePlanViewType, isMarkdownPreviewViewType, pickPlan, pickSource, previewFileName } from "./ui/PreviewSource";
+import * as os from "node:os";
+import * as path from "node:path";
 
 /**
  * Composition root. Every service is constructed and wired by hand here and passed through
@@ -355,7 +357,48 @@ async function findMarkdownDocument(arg: unknown): Promise<vscode.TextDocument |
   if (tab.input instanceof vscode.TabInputWebview && isMarkdownPreviewViewType(tab.input.viewType)) {
     return findPreviewSource(tab.label);
   }
+  if (tab.input instanceof vscode.TabInputWebview && isClaudePlanViewType(tab.input.viewType)) {
+    return findClaudePlan(tab.label);
+  }
   return undefined;
+}
+
+interface PlanFile {
+  readonly uri: vscode.Uri;
+  readonly heading: string | undefined;
+  readonly modified: number;
+}
+
+/**
+ * Claude Code's plan panel shows a plan saved in its plans folder
+ * (%USERPROFILE%\\.claude\\plans, or CLAUDE_CONFIG_DIR\\plans). The tab title is the plan's heading.
+ */
+async function findClaudePlan(label: string): Promise<vscode.TextDocument | undefined> {
+  const configDir = process.env.CLAUDE_CONFIG_DIR ?? path.join(os.homedir(), ".claude");
+  const plansDir = vscode.Uri.file(path.join(configDir, "plans"));
+  let entries: [string, vscode.FileType][];
+  try {
+    entries = await vscode.workspace.fs.readDirectory(plansDir);
+  } catch {
+    return undefined;
+  }
+  const plans: PlanFile[] = [];
+  for (const entry of entries) {
+    const name = entry[0];
+    if (entry[1] !== vscode.FileType.File || !name.toLowerCase().endsWith(".md")) {
+      continue;
+    }
+    const uri = vscode.Uri.joinPath(plansDir, name);
+    try {
+      const stat = await vscode.workspace.fs.stat(uri);
+      const bytes = await vscode.workspace.fs.readFile(uri);
+      plans.push({ uri: uri, heading: firstHeading(new TextDecoder().decode(bytes)), modified: stat.mtime });
+    } catch {
+      // Skip files that disappear or can't be read.
+    }
+  }
+  const picked = pickPlan(label, plans);
+  return picked === undefined ? undefined : openMarkdown(picked.uri);
 }
 
 async function openMarkdown(uri: vscode.Uri): Promise<vscode.TextDocument | undefined> {

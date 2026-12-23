@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.9
+
+- The Read Aloud button and `Ctrl+Shift+Alt+R` work on Claude Code's plan review panel. The Reader opens the plan file from Claude's plans folder.
+
 ## 0.1.8
 
 - Alt+click a block to read only that block. Play then continues from the next block.

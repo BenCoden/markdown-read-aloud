@@ -2,7 +2,7 @@
   "name": "text-to-speech-for-markdown",
   "displayName": "Markdown Read Aloud",
   "description": "Click-to-read text-to-speech for Markdown, with plain-English reading of C# and XML code blocks.",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "publisher": "bencoden",
   "license": "MIT",
   "repository": {
@@ -90,7 +90,7 @@
         },
         {
           "command": "readAloud.openReader",
-          "when": "activeWebviewPanelId == 'markdown.preview'",
+          "when": "activeWebviewPanelId == 'markdown.preview' || activeWebviewPanelId == 'claudePlanPreview'",
           "group": "navigation"
         },
         {
@@ -115,7 +115,7 @@
       {
         "command": "readAloud.openReader",
         "key": "ctrl+shift+alt+r",
-        "when": "activeWebviewPanelId == 'markdown.preview' || editorLangId == markdown"
+        "when": "activeWebviewPanelId == 'markdown.preview' || activeWebviewPanelId == 'claudePlanPreview' || editorLangId == markdown"
       }
     ],
     "viewsContainers": {
