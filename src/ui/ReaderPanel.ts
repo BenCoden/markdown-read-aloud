@@ -195,6 +195,13 @@ export class ReaderPanel implements PlaybackSink {
       case "control":
         this.events.onControl(message.action);
         return;
+      case "copyBlock": {
+        const block = this.findBlock(message.blockId);
+        if (block !== undefined) {
+          void vscode.env.clipboard.writeText(block.sourceText.trim());
+        }
+        return;
+      }
       case "setRate":
         this.events.onSetRate(message.rate);
         return;

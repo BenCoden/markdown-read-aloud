@@ -132,3 +132,38 @@ button.level {
 .toolbar .note:empty {
   display: none;
 }
+
+.copy-block {
+  position: absolute;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--vscode-widget-border, transparent);
+  border-radius: 4px;
+  background: var(--vscode-editorWidget-background);
+  color: var(--vscode-icon-foreground, var(--vscode-foreground));
+  cursor: pointer;
+  opacity: 0.85;
+}
+
+.copy-block[hidden] {
+  display: none;
+}
+
+.copy-block:hover {
+  opacity: 1;
+  background: var(--vscode-toolbar-hoverBackground, var(--vscode-editorWidget-background));
+}
+
+.copy-block:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
+
+.copy-block.copied {
+  color: var(--vscode-testing-iconPassed, var(--vscode-foreground));
+}

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.11
+
+- Hover a block in the Reader to show a copy button. It copies that block's Markdown to the clipboard without starting, stopping or moving playback.
+
 ## 0.1.10
 
 - The Read Aloud button and `Ctrl+Shift+Alt+R` work on the Claude Code chat tab. The Reader shows Claude's latest reply (no tool calls, command output or thinking) from the chat's saved transcript, and updates as Claude replies.

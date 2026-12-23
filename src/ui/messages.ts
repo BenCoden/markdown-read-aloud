@@ -28,6 +28,7 @@ export type ReaderToHost =
   | { type: "clickBlock"; blockId: string; level?: ReadLevel; forceElevenLabs: boolean; singleBlock: boolean }
   | { type: "control"; action: "pause" | "resume" | "stop" | "next" | "previous" }
   | { type: "setRate"; rate: number }
+  | { type: "copyBlock"; blockId: string }
   | { type: "ended"; blockId: string }
   | { type: "playbackError"; blockId: string; message: string };
 

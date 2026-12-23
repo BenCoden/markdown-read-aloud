@@ -13,11 +13,18 @@ let status: PlaybackStatus = "idle";
 let activeBlockId: string | undefined;
 
 const player = new Player({ ended: onAudioEnded, error: onAudioError, word: onWord });
+const copyButton = buildCopyButton();
+let copyTarget: HTMLElement | undefined;
+let copyResetTimer: ReturnType<typeof setTimeout> | undefined;
 const toolbar = buildToolbar();
 toolbarRoot.appendChild(toolbar.root);
 
 window.addEventListener("message", onHostMessage);
 doc.addEventListener("click", onDocClick);
+doc.addEventListener("mouseover", onDocHover);
+doc.addEventListener("mouseleave", onDocLeave);
+window.addEventListener("scroll", placeCopyButton, { passive: true });
+window.addEventListener("resize", placeCopyButton);
 document.addEventListener("keydown", onKeyDown);
 vscode.postMessage({ type: "ready" });
 
@@ -330,4 +337,106 @@ function enableDrag(root: HTMLElement, handle: HTMLElement): void {
     handle.removeEventListener("pointermove", onMove);
     handle.removeEventListener("pointerup", onUp);
   }
+}
+
+const COPY_ICON =
+  '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M4 4V2.5A1.5 1.5 0 0 1 5.5 1h7A1.5 1.5 0 0 1 14 2.5v7a1.5 1.5 0 0 1-1.5 1.5H11v1.5A1.5 1.5 0 0 1 9.5 14h-7A1.5 1.5 0 0 1 1 12.5v-7A1.5 1.5 0 0 1 2.5 4H4Zm1 0h4.5A1.5 1.5 0 0 1 11 5.5V10h1.5a.5.5 0 0 0 .5-.5v-7a.5.5 0 0 0-.5-.5h-7a.5.5 0 0 0-.5.5V4ZM2.5 5a.5.5 0 0 0-.5.5v7a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5v-7a.5.5 0 0 0-.5-.5h-7Z"/></svg>';
+const CHECK_ICON =
+  '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M13.35 4.15a.5.5 0 0 1 0 .7l-6.5 6.5a.5.5 0 0 1-.7 0l-3.5-3.5a.5.5 0 1 1 .7-.7L6.5 10.29l6.15-6.14a.5.5 0 0 1 .7 0Z"/></svg>';
+
+/**
+ * One copy button, shown at the top right of the block under the mouse.
+ * It lives outside #doc, so clicking it copies without starting, stopping or moving playback.
+ */
+function buildCopyButton(): HTMLButtonElement {
+  const button = document.createElement("button");
+  button.className = "copy-block";
+  button.type = "button";
+  button.title = "Copy this block as Markdown";
+  button.setAttribute("aria-label", "Copy this block");
+  button.innerHTML = COPY_ICON;
+  button.hidden = true;
+  button.addEventListener("click", onCopyClick);
+  button.addEventListener("mouseleave", onCopyLeave);
+  document.body.appendChild(button);
+  return button;
+}
+
+function onDocHover(event: MouseEvent): void {
+  const target = event.target as HTMLElement;
+  const block = target.closest("[data-block-id]");
+  if (block === null || !(block instanceof HTMLElement)) {
+    return;
+  }
+  if (block !== copyTarget) {
+    copyTarget = block;
+    resetCopyIcon();
+  }
+  copyButton.hidden = false;
+  placeCopyButton();
+}
+
+function onDocLeave(event: MouseEvent): void {
+  const next = event.relatedTarget;
+  if (next instanceof Node && copyButton.contains(next)) {
+    return;
+  }
+  hideCopyButton();
+}
+
+function onCopyLeave(event: MouseEvent): void {
+  const next = event.relatedTarget;
+  if (next instanceof Node && doc.contains(next)) {
+    return;
+  }
+  hideCopyButton();
+}
+
+function hideCopyButton(): void {
+  copyButton.hidden = true;
+  copyTarget = undefined;
+}
+
+function placeCopyButton(): void {
+  if (copyTarget === undefined || copyButton.hidden) {
+    return;
+  }
+  if (!copyTarget.isConnected) {
+    hideCopyButton();
+    return;
+  }
+  const box = copyTarget.getBoundingClientRect();
+  copyButton.style.top = String(Math.round(window.scrollY + box.top + 4)) + "px";
+  copyButton.style.left = String(Math.round(window.scrollX + box.right - copyButton.offsetWidth - 4)) + "px";
+}
+
+function onCopyClick(event: MouseEvent): void {
+  event.preventDefault();
+  event.stopPropagation();
+  unlockAudio();
+  if (copyTarget === undefined) {
+    return;
+  }
+  const blockId = copyTarget.getAttribute("data-block-id");
+  if (blockId === null) {
+    return;
+  }
+  vscode.postMessage({ type: "copyBlock", blockId: blockId });
+  copyButton.innerHTML = CHECK_ICON;
+  copyButton.classList.add("copied");
+  copyButton.title = "Copied";
+  if (copyResetTimer !== undefined) {
+    clearTimeout(copyResetTimer);
+  }
+  copyResetTimer = setTimeout(resetCopyIcon, 1200);
+}
+
+function resetCopyIcon(): void {
+  if (copyResetTimer !== undefined) {
+    clearTimeout(copyResetTimer);
+    copyResetTimer = undefined;
+  }
+  copyButton.innerHTML = COPY_ICON;
+  copyButton.classList.remove("copied");
+  copyButton.title = "Copy this block as Markdown";
 }
