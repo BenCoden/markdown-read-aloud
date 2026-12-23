@@ -94,8 +94,13 @@ export function activate(context: vscode.ExtensionContext): void {
   const replySink: ReplySink = {
     showReply: function showReply(title: string, markdown: string): void {
       // After the first reply, only update an open Reader; closing the Reader stops following the chat.
-      if (chatShown && ReaderPanel.active === undefined) {
-        stopFollowingChat();
+      if (chatShown) {
+        const reader = ReaderPanel.active;
+        if (reader === undefined) {
+          stopFollowingChat();
+          return;
+        }
+        reader.load(title, markdown);
         return;
       }
       chatShown = true;
