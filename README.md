@@ -62,4 +62,4 @@ Errors and playback events are logged under View → Output → "Read Aloud".
 
 ## Support
 
-Markdown Read Aloud is free and open source. If it saves you time, you can [buy me a coffee](https://buymeacoffee.com/bencoden).
+Markdown Read Aloud is free and open source. If it saves you time, you can [buy me a coffee](https://buymeacoffee.com/bencoden) or [sponsor me on GitHub](https://github.com/sponsors/BenCoden).
