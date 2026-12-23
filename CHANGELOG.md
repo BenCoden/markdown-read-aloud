@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.15
+
+- Adds a Sponsor button on the Marketplace page that links to GitHub Sponsors. The README Support section also links to Buy Me a Coffee.
+
 ## 0.1.14
 
 - Fix: after closing the Reader, the button on the Claude chat could say "No Claude reply found". While Claude is working with tools only, the Reader shows the previous reply; it prefers chats that have replies; and with no reply yet it opens and waits.
