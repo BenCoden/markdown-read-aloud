@@ -433,7 +433,7 @@ Declarations:
 
 | Code | Spoken |
 |--|--|
-| `namespace Nexee.Orders;` | "Namespace Nexee Orders." |
+| `namespace Contoso.Orders;` | "Namespace Contoso Orders." |
 | `using System.Linq;` | Skipped (a run of usings → "Usings skipped.") |
 | `public class OrderService : IOrderService` | "Class Order Service, implements I Order Service." |
 | `public class Admin : User, IAuditable` | "Class Admin, inherits from User, implements I Auditable." (base class = the first entry not matching `^I[A-Z]`) |

@@ -2,7 +2,7 @@
   "name": "text-to-speech-for-markdown",
   "displayName": "Markdown Read Aloud",
   "description": "Click-to-read text-to-speech for Markdown, with plain-English reading of C# and XML code blocks.",
-  "version": "0.1.15",
+  "version": "0.1.16",
   "publisher": "bencoden",
   "license": "MIT",
   "repository": {
@@ -332,7 +332,7 @@
             "type": "string"
           },
           "default": {},
-          "markdownDescription": "Your pronunciation fixes: written word → how it should sound, for example `{ \"Nexee\": \"neck-see\" }`. Added to the built-in list (JSON, SQL, C#, .NET and more); your entries win. Set a word to `\"\"` to turn off a built-in entry. Whole words, case-sensitive. Use **Read Aloud: Fix Pronunciation** to add and test a word."
+          "markdownDescription": "Your pronunciation fixes: written word → how it should sound, for example `{ \"Kubernetes\": \"koo-ber-net-eez\" }`. Added to the built-in list (JSON, SQL, C#, .NET and more); your entries win. Set a word to `\"\"` to turn off a built-in entry. Whole words, case-sensitive. Use **Read Aloud: Fix Pronunciation** to add and test a word."
         },
         "readAloud.cache.maxSizeMB": {
           "type": "integer",

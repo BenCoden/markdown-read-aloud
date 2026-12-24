@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.16
 
 - Pronunciation dictionary now applies to all text, not only inline code, with a built-in list of common developer terms (JSON, SQL, C#, .NET, async, enum and more).
 - New command **Read Aloud: Fix Pronunciation**: type how a word should sound, hear it right away, then keep, change or undo it. Also on the editor right-click menu when text is selected.

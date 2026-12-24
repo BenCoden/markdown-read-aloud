@@ -422,7 +422,7 @@ async function pickWordToFix(): Promise<string | undefined> {
   }
   const typed = await vscode.window.showInputBox({
     title: "Fix Pronunciation",
-    prompt: "Word the voice reads wrong (case-sensitive, for example JSON or Nexee).",
+    prompt: "Word the voice reads wrong (case-sensitive, for example JSON or nginx).",
     ignoreFocusOut: true,
     validateInput: validateWord
   });

@@ -98,7 +98,7 @@ describe("transcriptTitle", function () {
 
 describe("Claude chat helpers", function () {
   it("names the project folder the way Claude Code does", function () {
-    assert.equal(projectFolderName("d:\\Git\\Nexee"), "d--Git-Nexee");
+    assert.equal(projectFolderName("d:\\Git\\Contoso"), "d--Git-Contoso");
   });
 
   it("recognises the chat panel", function () {

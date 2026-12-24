@@ -33,14 +33,14 @@ describe("Pronunciation", function () {
   });
 
   it("lets user entries add, override and turn off built-in entries", function () {
-    const merged = mergePronunciation({ Nexee: "neck-see", SQL: "S Q L", Claude: "" });
-    assert.equal(applyPronunciation("Nexee runs SQL with Claude", merged), "neck-see runs S Q L with Claude");
+    const merged = mergePronunciation({ Contoso: "con-toe-so", SQL: "S Q L", Claude: "" });
+    assert.equal(applyPronunciation("Contoso runs SQL with Claude", merged), "con-toe-so runs S Q L with Claude");
   });
 
   it("builds the setting value for one fixed word", function () {
-    assert.deepEqual(pronunciationUpdate({}, "Nexee", "neck-see"), { Nexee: "neck-see" });
+    assert.deepEqual(pronunciationUpdate({}, "Contoso", "con-toe-so"), { Contoso: "con-toe-so" });
     assert.deepEqual(pronunciationUpdate({ SQL: "S Q L" }, "SQL", BUILT_IN_PRONUNCIATION.SQL), {});
     assert.deepEqual(pronunciationUpdate({}, "JSON", ""), { JSON: "" });
-    assert.deepEqual(pronunciationUpdate({ Nexee: "neck-see" }, "Nexee", ""), {});
+    assert.deepEqual(pronunciationUpdate({ Contoso: "con-toe-so" }, "Contoso", ""), {});
   });
 });
