@@ -66,6 +66,10 @@ window.addEventListener("message", onHostMessage);
 vscode.postMessage({ type: "ready" });
 
 function render(): void {
+  if (sectionTitle === "Pronunciation") {
+    buildPronunciation();
+    return;
+  }
   for (const section of SECTIONS) {
     if (section.title !== sectionTitle) {
       continue;
@@ -218,6 +222,10 @@ function onHostMessage(event: MessageEvent<HostToSettings>): void {
     fillVoices(message.edge, message.error);
     return;
   }
+  if (sectionTitle === "Pronunciation") {
+    fillPronunciation(message.userPronunciation, message.builtInPronunciation);
+    return;
+  }
   const savedVoice = getPath(message.values, "edgeVoice");
   if (typeof savedVoice === "string") {
     currentEdgeVoice = savedVoice;
@@ -243,4 +251,223 @@ function onHostMessage(event: MessageEvent<HostToSettings>): void {
       }
     }
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Pronunciation section: the user's words (add, edit, test, remove) and the built-in list.
+
+let userList: HTMLElement | undefined;
+let builtInList: HTMLElement | undefined;
+let builtInSummary: HTMLElement | undefined;
+let wordInput: HTMLInputElement | undefined;
+let spokenInput: HTMLInputElement | undefined;
+let filterInput: HTMLInputElement | undefined;
+let lastUser: Record<string, string> = {};
+let lastBuiltIn: Record<string, string> = {};
+
+function buildPronunciation(): void {
+  const intro = document.createElement("p");
+  intro.className = "hint";
+  intro.textContent = "Whole words, case-sensitive. Spell letters with spaces (S Q L) and split syllables with hyphens (jay-son). Your words are saved in your VS Code settings only.";
+  root.appendChild(intro);
+
+  const add = document.createElement("div");
+  add.className = "pron-add";
+  wordInput = document.createElement("input");
+  wordInput.type = "text";
+  wordInput.placeholder = "Word";
+  wordInput.setAttribute("aria-label", "Word");
+  spokenInput = document.createElement("input");
+  spokenInput.type = "text";
+  spokenInput.placeholder = "Sounds like";
+  spokenInput.setAttribute("aria-label", "Sounds like");
+  const addButton = document.createElement("button");
+  addButton.textContent = "Add";
+  addButton.addEventListener("click", onAdd);
+  spokenInput.addEventListener("keydown", onAddKey);
+  wordInput.addEventListener("keydown", onAddKey);
+  add.appendChild(wordInput);
+  add.appendChild(spokenInput);
+  add.appendChild(addButton);
+  root.appendChild(add);
+
+  const yours = document.createElement("h3");
+  yours.textContent = "Your words";
+  root.appendChild(yours);
+  userList = document.createElement("div");
+  userList.className = "pron-list";
+  root.appendChild(userList);
+
+  const details = document.createElement("details");
+  details.className = "pron-builtin";
+  builtInSummary = document.createElement("summary");
+  builtInSummary.textContent = "Built-in list";
+  details.appendChild(builtInSummary);
+  filterInput = document.createElement("input");
+  filterInput.type = "text";
+  filterInput.placeholder = "Filter";
+  filterInput.setAttribute("aria-label", "Filter built-in list");
+  filterInput.addEventListener("input", onFilter);
+  details.appendChild(filterInput);
+  builtInList = document.createElement("div");
+  builtInList.className = "pron-list";
+  details.appendChild(builtInList);
+  root.appendChild(details);
+}
+
+function onAddKey(event: KeyboardEvent): void {
+  if (event.key === "Enter") {
+    onAdd();
+  }
+}
+
+function onAdd(): void {
+  if (wordInput === undefined || spokenInput === undefined) {
+    return;
+  }
+  const word = wordInput.value.trim();
+  const spoken = spokenInput.value.trim();
+  if (word.length === 0 || spoken.length === 0) {
+    (word.length === 0 ? wordInput : spokenInput).focus();
+    return;
+  }
+  vscode.postMessage({ type: "setPronunciation", word, spoken });
+  vscode.postMessage({ type: "testPronunciation", word });
+  wordInput.value = "";
+  spokenInput.value = "";
+  wordInput.focus();
+}
+
+function onFilter(): void {
+  fillBuiltIn();
+}
+
+function fillPronunciation(user: Record<string, string>, builtIn: Record<string, string>): void {
+  lastUser = user;
+  lastBuiltIn = builtIn;
+  fillUser();
+  fillBuiltIn();
+}
+
+function fillUser(): void {
+  if (userList === undefined) {
+    return;
+  }
+  userList.innerHTML = "";
+  const words = Object.keys(lastUser).filter(isUserWord).sort(byName);
+  if (words.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "hint";
+    empty.textContent = "None yet. Add a word above, or select one in a Markdown file and choose Fix Pronunciation.";
+    userList.appendChild(empty);
+    return;
+  }
+  for (const word of words) {
+    const note = lastBuiltIn[word] !== undefined ? "replaces built-in" : undefined;
+    userList.appendChild(buildEntry(word, lastUser[word], note, false));
+  }
+}
+
+function isUserWord(word: string): boolean {
+  return typeof lastUser[word] === "string" && lastUser[word].length > 0;
+}
+
+function fillBuiltIn(): void {
+  if (builtInList === undefined || builtInSummary === undefined) {
+    return;
+  }
+  builtInList.innerHTML = "";
+  const filter = (filterInput?.value ?? "").trim().toLowerCase();
+  const words = Object.keys(lastBuiltIn).sort(byName);
+  builtInSummary.textContent = "Built-in list (" + words.length + ")";
+  for (const word of words) {
+    const spoken = lastBuiltIn[word];
+    if (filter.length > 0 && !word.toLowerCase().includes(filter) && !spoken.toLowerCase().includes(filter)) {
+      continue;
+    }
+    const override = lastUser[word];
+    const off = override === "";
+    const note = off ? "off" : override !== undefined ? "replaced by yours" : undefined;
+    builtInList.appendChild(buildEntry(word, spoken, note, true));
+  }
+}
+
+function byName(a: string, b: string): number {
+  return a.toLowerCase().localeCompare(b.toLowerCase());
+}
+
+/** One row: word, how it sounds, and actions. Built-in rows toggle on/off; user rows edit and remove. */
+function buildEntry(word: string, spoken: string, note: string | undefined, builtIn: boolean): HTMLElement {
+  const row = document.createElement("div");
+  row.className = "pron-entry" + (note === "off" || note === "replaced by yours" ? " muted" : "");
+  const text = document.createElement("div");
+  text.className = "pron-text";
+  const w = document.createElement("span");
+  w.className = "pron-word";
+  w.textContent = word;
+  const arrow = document.createElement("span");
+  arrow.className = "pron-arrow";
+  arrow.textContent = " → ";
+  const s = document.createElement("span");
+  s.textContent = spoken;
+  text.appendChild(w);
+  text.appendChild(arrow);
+  text.appendChild(s);
+  if (note !== undefined) {
+    const n = document.createElement("span");
+    n.className = "hint";
+    n.textContent = "  (" + note + ")";
+    text.appendChild(n);
+  }
+  row.appendChild(text);
+
+  const actions = document.createElement("div");
+  actions.className = "pron-actions";
+  actions.appendChild(iconButton("▶", "Hear " + word, onTest));
+  if (builtIn) {
+    const off = lastUser[word] === "";
+    if (lastUser[word] === undefined) {
+      actions.appendChild(iconButton("Edit", "Use your own pronunciation for " + word, onEdit));
+    }
+    if (lastUser[word] === undefined || off) {
+      actions.appendChild(iconButton(off ? "On" : "Off", (off ? "Turn on " : "Turn off ") + word, off ? onTurnOn : onTurnOff));
+    }
+  } else {
+    actions.appendChild(iconButton("Edit", "Edit " + word, onEdit));
+    actions.appendChild(iconButton("✕", "Remove " + word, onRemove));
+  }
+  row.appendChild(actions);
+
+  function onTest(): void {
+    vscode.postMessage({ type: "testPronunciation", word });
+  }
+  function onTurnOff(): void {
+    vscode.postMessage({ type: "setPronunciation", word, spoken: "" });
+  }
+  function onTurnOn(): void {
+    vscode.postMessage({ type: "setPronunciation", word });
+  }
+  function onEdit(): void {
+    if (wordInput === undefined || spokenInput === undefined) {
+      return;
+    }
+    wordInput.value = word;
+    spokenInput.value = spoken;
+    spokenInput.focus();
+    spokenInput.select();
+  }
+  function onRemove(): void {
+    vscode.postMessage({ type: "setPronunciation", word });
+  }
+  return row;
+}
+
+function iconButton(label: string, title: string, handler: () => void): HTMLButtonElement {
+  const button = document.createElement("button");
+  button.className = "pron-button";
+  button.textContent = label;
+  button.title = title;
+  button.setAttribute("aria-label", title);
+  button.addEventListener("click", handler);
+  return button;
 }

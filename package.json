@@ -150,6 +150,12 @@
           "type": "webview"
         },
         {
+          "id": "readAloud.pronunciation",
+          "name": "Pronunciation",
+          "type": "webview",
+          "visibility": "collapsed"
+        },
+        {
           "id": "readAloud.elevenLabs",
           "name": "ElevenLabs",
           "type": "webview",

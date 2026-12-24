@@ -34,10 +34,21 @@ export type ReaderToHost =
 
 /** Settings sidebar <-> host. */
 export type HostToSettings =
-  | { type: "settings"; values: Record<string, unknown>; hasElevenLabsKey: boolean }
+  | {
+      type: "settings";
+      values: Record<string, unknown>;
+      hasElevenLabsKey: boolean;
+      /** The user's own pronunciation entries, exactly as saved ("" = built-in turned off). */
+      userPronunciation: Record<string, string>;
+      /** The list that ships with the extension. */
+      builtInPronunciation: Record<string, string>;
+    }
   | { type: "voices"; edge: VoiceInfo[]; error?: string };
 
 export type SettingsToHost =
   | { type: "ready" }
   | { type: "update"; key: string; value: unknown }
-  | { type: "setElevenLabsKey"; value: string };
+  | { type: "setElevenLabsKey"; value: string }
+  /** spoken undefined removes the user's entry; "" turns a built-in entry off. */
+  | { type: "setPronunciation"; word: string; spoken?: string }
+  | { type: "testPronunciation"; word: string };

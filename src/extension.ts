@@ -36,7 +36,13 @@ export function activate(context: vscode.ExtensionContext): void {
   const settings = new SettingsStore(context.secrets);
   const statusBar = new StatusBar();
   const edge = new EdgeProvider();
-  const settingsView = new SettingsViewProvider(context.extensionUri, settings, new VoiceCatalog(context.globalState, edge), log);
+  const settingsView = new SettingsViewProvider(
+    context.extensionUri,
+    settings,
+    new VoiceCatalog(context.globalState, edge),
+    log,
+    testPronunciation
+  );
   const cacheUri = vscode.Uri.joinPath(context.globalStorageUri, "cache");
 
   const cache = new AudioCache(cacheUri.fsPath);
@@ -67,6 +73,13 @@ export function activate(context: vscode.ExtensionContext): void {
   const controller = new PlaybackController(synthesizer, sink, 2);
   controller.setRate(settings.read().speed);
   const events = new ReaderEventHandler(controller, session, settings, log);
+
+  /** Reads one word in the Reader with the current dictionary, so a fix can be heard right away. */
+  function testPronunciation(word: string): void {
+    stopFollowingChat();
+    openReader().load("Pronunciation test", word);
+    session.autoStartFirst = true;
+  }
 
   function openReader(): ReaderPanel {
     const reader = ReaderPanel.show(context.extensionUri, cacheUri, events);
@@ -180,15 +193,12 @@ export function activate(context: vscode.ExtensionContext): void {
     await settings.update("pronunciation", after);
     log.info("Pronunciation: " + word + " -> " + (spoken.trim().length === 0 ? "(voice default)" : spoken.trim()));
 
-    stopFollowingChat();
-    openReader().load("Pronunciation test", word);
-    session.autoStartFirst = true;
+    testPronunciation(word);
 
     const saved = spoken.trim().length === 0 ? word + " now uses the voice's own reading." : "Saved: " + word + " → " + spoken.trim();
     const choice = await vscode.window.showInformationMessage(saved, "Play Again", "Change", "Undo");
     if (choice === "Play Again") {
-      openReader().load("Pronunciation test", word);
-      session.autoStartFirst = true;
+      testPronunciation(word);
     } else if (choice === "Change") {
       await fixWord(word);
     } else if (choice === "Undo") {

@@ -1,5 +1,5 @@
 import * as assert from "node:assert/strict";
-import { applyPronunciation, BUILT_IN_PRONUNCIATION, mergePronunciation, pronunciationUpdate } from "../../src/speech/Pronunciation";
+import { applyPronunciation, BUILT_IN_PRONUNCIATION, mergePronunciation, pronunciationUpdate, withUserEntry } from "../../src/speech/Pronunciation";
 import { speakInlineCode, speakProse } from "../../src/speech/ProseSpeaker";
 
 describe("Pronunciation", function () {
@@ -42,5 +42,13 @@ describe("Pronunciation", function () {
     assert.deepEqual(pronunciationUpdate({ SQL: "S Q L" }, "SQL", BUILT_IN_PRONUNCIATION.SQL), {});
     assert.deepEqual(pronunciationUpdate({}, "JSON", ""), { JSON: "" });
     assert.deepEqual(pronunciationUpdate({ Contoso: "con-toe-so" }, "Contoso", ""), {});
+  });
+});
+
+describe("withUserEntry", function () {
+  it("sets, replaces and removes one entry", function () {
+    assert.deepEqual(withUserEntry({ A: "a" }, "B", "b"), { A: "a", B: "b" });
+    assert.deepEqual(withUserEntry({ A: "a" }, "A", "eh"), { A: "eh" });
+    assert.deepEqual(withUserEntry({ A: "a", JSON: "" }, "JSON", undefined), { A: "a" });
   });
 });

@@ -148,3 +148,17 @@ export function pronunciationUpdate(user: Record<string, string>, word: string, 
   }
   return next;
 }
+
+/** The user's setting with one entry set, or removed when `spoken` is undefined. */
+export function withUserEntry(user: Record<string, string>, word: string, spoken: string | undefined): Record<string, string> {
+  const next: Record<string, string> = {};
+  for (const key of Object.keys(user)) {
+    if (key !== word) {
+      next[key] = user[key];
+    }
+  }
+  if (spoken !== undefined) {
+    next[word] = spoken;
+  }
+  return next;
+}

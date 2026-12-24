@@ -3,16 +3,18 @@ import type { SettingsStore } from "../config/SettingsStore";
 import type { VoiceCatalog } from "../tts/VoiceCatalog";
 import { buildWebviewHtml } from "./webviewHtml";
 import type { HostToSettings, SettingsToHost } from "./messages";
+import { BUILT_IN_PRONUNCIATION, withUserEntry } from "../speech/Pronunciation";
 
 /** One sidebar section per view, shown as native collapsible sections like the Explorer's. */
 export const SETTINGS_SECTIONS: Record<string, string> = {
   "readAloud.voice": "Voice",
   "readAloud.reading": "Reading",
+  "readAloud.pronunciation": "Pronunciation",
   "readAloud.elevenLabs": "ElevenLabs",
   "readAloud.cache": "Cache"
 };
 
-/** Activity Bar sidebar: Voice, Reading, ElevenLabs and Cache sections, each its own view. */
+/** Activity Bar sidebar: Voice, Reading, Pronunciation, ElevenLabs and Cache sections, each its own view. */
 export class SettingsViewProvider implements vscode.WebviewViewProvider {
   static readonly viewIds = Object.keys(SETTINGS_SECTIONS);
 
@@ -22,7 +24,8 @@ export class SettingsViewProvider implements vscode.WebviewViewProvider {
     private readonly extensionUri: vscode.Uri,
     private readonly settings: SettingsStore,
     private readonly edgeVoices: VoiceCatalog,
-    private readonly log: vscode.LogOutputChannel
+    private readonly log: vscode.LogOutputChannel,
+    private readonly testPronunciation: (word: string) => void
   ) {}
 
   resolveWebviewView(view: vscode.WebviewView): void {
@@ -53,24 +56,24 @@ export class SettingsViewProvider implements vscode.WebviewViewProvider {
     if (this.views.size === 0) {
       return;
     }
-    const values = this.settings.read() as unknown as Record<string, unknown>;
-    const message: HostToSettings = {
-      type: "settings",
-      values,
-      hasElevenLabsKey: await this.settings.hasElevenLabsKey()
-    };
+    const message = await this.settingsMessage();
     for (const view of this.views.values()) {
       void view.webview.postMessage(message);
     }
   }
 
   private async refreshOne(view: vscode.WebviewView): Promise<void> {
-    const message: HostToSettings = {
+    void view.webview.postMessage(await this.settingsMessage());
+  }
+
+  private async settingsMessage(): Promise<HostToSettings> {
+    return {
       type: "settings",
       values: this.settings.read() as unknown as Record<string, unknown>,
-      hasElevenLabsKey: await this.settings.hasElevenLabsKey()
+      hasElevenLabsKey: await this.settings.hasElevenLabsKey(),
+      userPronunciation: this.settings.readUserPronunciation(),
+      builtInPronunciation: { ...BUILT_IN_PRONUNCIATION }
     };
-    void view.webview.postMessage(message);
   }
 
   /** Sends the Edge voice list for the dropdown. On failure the sidebar keeps a plain text field. */
@@ -100,6 +103,18 @@ export class SettingsViewProvider implements vscode.WebviewViewProvider {
       case "setElevenLabsKey":
         await this.settings.setElevenLabsKey(message.value);
         await this.refresh();
+        return;
+      case "setPronunciation": {
+        const word = message.word.trim();
+        if (word.length === 0) {
+          return;
+        }
+        const next = withUserEntry(this.settings.readUserPronunciation(), word, message.spoken?.trim());
+        await this.settings.update("pronunciation", Object.keys(next).length === 0 ? undefined : next);
+        return;
+      }
+      case "testPronunciation":
+        this.testPronunciation(message.word);
         return;
     }
   }

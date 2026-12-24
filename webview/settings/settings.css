@@ -72,3 +72,92 @@ button:hover {
   font-size: 12px;
   color: var(--vscode-descriptionForeground);
 }
+
+h3 {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--vscode-descriptionForeground);
+  margin: 14px 0 4px;
+}
+
+.pron-add {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.pron-add input {
+  min-width: 0;
+  min-height: 26px;
+}
+
+.pron-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.pron-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--vscode-widget-border, transparent);
+}
+
+.pron-entry.muted .pron-text {
+  opacity: 0.6;
+}
+
+.pron-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pron-word {
+  font-family: var(--vscode-editor-font-family);
+}
+
+.pron-arrow {
+  color: var(--vscode-descriptionForeground);
+}
+
+.pron-actions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.pron-button {
+  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
+  padding: 2px 6px;
+  font-size: 12px;
+}
+
+.pron-button:hover {
+  background: var(--vscode-button-secondaryHoverBackground);
+}
+
+.pron-builtin {
+  margin-top: 14px;
+}
+
+.pron-builtin summary {
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--vscode-descriptionForeground);
+  margin-bottom: 6px;
+}
+
+.pron-builtin > input {
+  width: 100%;
+  margin-bottom: 6px;
+  min-height: 26px;
+}

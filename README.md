@@ -44,7 +44,9 @@ Open the Read Aloud icon in the Activity Bar for voice, speed, highlighting, cod
 
 ### Pronunciation
 
-When the voice says a word wrong, select it in a Markdown file (or run the command and type it), choose **Read Aloud: Fix Pronunciation**, and type how it should sound. The Reader plays it right away; pick **Change** to try again or **Undo** to put it back.
+Open the **Pronunciation** section in the Read Aloud sidebar to see your words and the built-in list. Add a word and how it sounds, then press **Add**; the Reader plays it right away. Each row has ▶ to hear it, **Edit**, and ✕ to remove it. Built-in entries can be turned **Off**.
+
+Or, when the voice says a word wrong, select it in a Markdown file (or run the command and type it), choose **Read Aloud: Fix Pronunciation**, and type how it should sound. The Reader plays it right away; pick **Change** to try again or **Undo** to put it back.
 
 - Spell letters with spaces (`S Q L`) and split syllables with hyphens (`jay-son`).
 - Matching is whole-word and case-sensitive. `JSON` is fixed; `JSONL` and `json` are not.
