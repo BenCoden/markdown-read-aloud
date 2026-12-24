@@ -3,6 +3,7 @@ import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
 import type { Root, RootContent, PhrasingContent, Table } from "mdast";
 import { speakIdentifier } from "./Names";
+import { applyPronunciation } from "./Pronunciation";
 
 /**
  * Converts a prose Markdown block (heading, paragraph, list item, blockquote, table) to spoken text
@@ -67,7 +68,7 @@ function speakInline(nodes: PhrasingContent[], pronunciation: Record<string, str
 function speakPhrasing(node: PhrasingContent, pronunciation: Record<string, string>): string {
   switch (node.type) {
     case "text":
-      return replaceSymbols(node.value);
+      return applyPronunciation(replaceSymbols(node.value), pronunciation);
     case "emphasis":
     case "strong":
     case "delete":
@@ -85,7 +86,7 @@ function speakPhrasing(node: PhrasingContent, pronunciation: Record<string, stri
       return speakInline(node.children, pronunciation);
     case "image":
     case "imageReference":
-      return node.alt ?? "";
+      return applyPronunciation(node.alt ?? "", pronunciation);
     case "break":
       return " ";
     case "html":
@@ -102,6 +103,10 @@ function speakPhrasing(node: PhrasingContent, pronunciation: Record<string, stri
  */
 export function speakInlineCode(code: string, pronunciation: Record<string, string>): string {
   const trimmed = code.trim();
+  const whole = pronunciation[trimmed];
+  if (whole !== undefined) {
+    return whole;
+  }
   if (/^[A-Za-z_@][\w.]*(\(\))?$/.test(trimmed)) {
     const words: string[] = [];
     for (const piece of trimmed.replace(/\(\)$/, "").split(".")) {

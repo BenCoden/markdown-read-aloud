@@ -16,6 +16,7 @@ import { PlaybackController } from "./playback/PlaybackController";
 import type { PlaybackSink, PlaybackStatus } from "./playback/PlaybackController";
 import { ReaderSynthesizer } from "./playback/ReaderSynthesizer";
 import { VoiceCatalog } from "./tts/VoiceCatalog";
+import { pronunciationUpdate } from "./speech/Pronunciation";
 import { ClaudeChatFollower } from "./claude/ClaudeChatFollower";
 import type { ReplySink } from "./claude/ClaudeChatFollower";
 import { isClaudeChatViewType } from "./claude/ClaudeTranscript";
@@ -154,6 +155,47 @@ export function activate(context: vscode.ExtensionContext): void {
     openReader().load("Selection", editor.document.getText(editor.selection));
     session.autoStartFirst = true;
   });
+
+  registerCommand(context, "readAloud.fixPronunciation", async function fixPronunciation(): Promise<void> {
+    const word = await pickWordToFix();
+    if (word === undefined) {
+      return;
+    }
+    await fixWord(word);
+  });
+
+  async function fixWord(word: string): Promise<void> {
+    const current = settings.read().pronunciation[word];
+    const spoken = await vscode.window.showInputBox({
+      title: "Fix Pronunciation: " + word,
+      prompt: "How should it sound? Spell letters with spaces (\"S Q L\"), split syllables with hyphens (\"jay-son\"). Leave empty to use the voice's own reading.",
+      value: current ?? word,
+      ignoreFocusOut: true
+    });
+    if (spoken === undefined) {
+      return;
+    }
+    const before = settings.readUserPronunciation();
+    const after = pronunciationUpdate(before, word, spoken.trim());
+    await settings.update("pronunciation", after);
+    log.info("Pronunciation: " + word + " -> " + (spoken.trim().length === 0 ? "(voice default)" : spoken.trim()));
+
+    stopFollowingChat();
+    openReader().load("Pronunciation test", word);
+    session.autoStartFirst = true;
+
+    const saved = spoken.trim().length === 0 ? word + " now uses the voice's own reading." : "Saved: " + word + " → " + spoken.trim();
+    const choice = await vscode.window.showInformationMessage(saved, "Play Again", "Change", "Undo");
+    if (choice === "Play Again") {
+      openReader().load("Pronunciation test", word);
+      session.autoStartFirst = true;
+    } else if (choice === "Change") {
+      await fixWord(word);
+    } else if (choice === "Undo") {
+      await settings.update("pronunciation", Object.keys(before).length === 0 ? undefined : before);
+      void vscode.window.showInformationMessage("Pronunciation for " + word + " restored.");
+    }
+  }
 
   registerCommand(context, "readAloud.toggle", function toggle(): void {
     void controller.toggle();
@@ -367,6 +409,31 @@ class ReaderEventHandler implements ReaderEvents {
 function shortVoice(voice: string): string {
   const parts = voice.split("-");
   return (parts[parts.length - 1] ?? voice).replace(/(Multilingual)?Neural$/, "");
+}
+
+/** The selected word in the editor, or one typed in. Selections longer than a short phrase are ignored. */
+async function pickWordToFix(): Promise<string | undefined> {
+  const editor = vscode.window.activeTextEditor;
+  if (editor !== undefined && !editor.selection.isEmpty) {
+    const selected = editor.document.getText(editor.selection).trim();
+    if (selected.length > 0 && selected.length <= 40 && !selected.includes("\n")) {
+      return selected;
+    }
+  }
+  const typed = await vscode.window.showInputBox({
+    title: "Fix Pronunciation",
+    prompt: "Word the voice reads wrong (case-sensitive, for example JSON or Nexee).",
+    ignoreFocusOut: true,
+    validateInput: validateWord
+  });
+  if (typed === undefined || typed.trim().length === 0) {
+    return undefined;
+  }
+  return typed.trim();
+}
+
+function validateWord(value: string): string | undefined {
+  return value.trim().length > 40 ? "Use a single word or short phrase." : undefined;
 }
 
 function registerCommand(

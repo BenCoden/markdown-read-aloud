@@ -79,6 +79,11 @@
         "command": "readAloud.clearCache",
         "title": "Clear Audio Cache",
         "category": "Read Aloud"
+      },
+      {
+        "command": "readAloud.fixPronunciation",
+        "title": "Fix Pronunciation",
+        "category": "Read Aloud"
       }
     ],
     "menus": {
@@ -104,6 +109,11 @@
           "command": "readAloud.readSelection",
           "when": "editorLangId == markdown && editorHasSelection",
           "group": "readAloud@1"
+        },
+        {
+          "command": "readAloud.fixPronunciation",
+          "when": "editorLangId == markdown && editorHasSelection",
+          "group": "readAloud@2"
         }
       ]
     },
@@ -321,13 +331,8 @@
           "additionalProperties": {
             "type": "string"
           },
-          "default": {
-            "Id": "I D",
-            "Dto": "D T O",
-            "Db": "database",
-            "Wisej": "Wiz J"
-          },
-          "description": "Word-to-spoken-text replacements applied after identifier splitting."
+          "default": {},
+          "markdownDescription": "Your pronunciation fixes: written word → how it should sound, for example `{ \"Nexee\": \"neck-see\" }`. Added to the built-in list (JSON, SQL, C#, .NET and more); your entries win. Set a word to `\"\"` to turn off a built-in entry. Whole words, case-sensitive. Use **Read Aloud: Fix Pronunciation** to add and test a word."
         },
         "readAloud.cache.maxSizeMB": {
           "type": "integer",

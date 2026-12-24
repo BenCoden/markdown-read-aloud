@@ -11,6 +11,7 @@ Windows only. Pre-release.
 - **Free neural voices.** 309 Microsoft Edge voices, picked from a dropdown in the Read Aloud sidebar. The default is Andrew (en-US).
 - **Reads Markdown naturally.** Link text only, bare URLs read as "link", image descriptions, `GetOrderById` read as "Get Order By I D", and tables announced ("Table, 3 rows, 2 columns").
 - **Code blocks are announced.** "C# code block, 14 lines." Other languages are announced as skipped. Plain-English reading of C# and XML is coming.
+- **Pronunciation fixes.** A built-in list says JSON as "jay-son", SQL as "sequel", C# as "C sharp", .NET as "dot net" and more. Add your own words with **Read Aloud: Fix Pronunciation**.
 - **Read Clipboard.** Paste a reply straight into the Reader without saving a file.
 - **Instant replay.** Every block is cached, so replaying or reopening the same text doesn't fetch it again.
 - **Keeps your place.** Play resumes where you stopped. The Reader updates when you edit the file.
@@ -34,11 +35,20 @@ Audio starts after your first click or key press in the Reader. VS Code only all
 - Read Aloud: Read Clipboard
 - Read Aloud: Read Selection
 - Read Aloud: Play / Pause, Stop, Next Block, Previous Block
+- Read Aloud: Fix Pronunciation
 - Read Aloud: Clear Audio Cache
 
 ## Settings
 
 Open the Read Aloud icon in the Activity Bar for voice, speed, highlighting, code-block and cache settings. Everything is also under `readAloud.*` in VS Code settings.
+
+### Pronunciation
+
+When the voice says a word wrong, select it in a Markdown file (or run the command and type it), choose **Read Aloud: Fix Pronunciation**, and type how it should sound. The Reader plays it right away; pick **Change** to try again or **Undo** to put it back.
+
+- Spell letters with spaces (`S Q L`) and split syllables with hyphens (`jay-son`).
+- Matching is whole-word and case-sensitive. `JSON` is fixed; `JSONL` and `json` are not.
+- Your words are saved in `readAloud.pronunciation` and win over the built-in list. Set a word to `""` to turn a built-in fix off.
 
 ## Privacy
 

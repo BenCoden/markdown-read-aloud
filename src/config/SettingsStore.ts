@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import type { BudgetLimits } from "../tts/BudgetGuard";
+import { mergePronunciation } from "../speech/Pronunciation";
 
 const SECTION = "readAloud";
 const ELEVENLABS_KEY = "readAloud.elevenLabsKey";
@@ -25,7 +26,25 @@ export interface ReadAloudSettings {
 
 /** Typed access to configuration plus the ElevenLabs key in SecretStorage. The key is never put in settings.json. */
 export class SettingsStore {
+  private pronunciationSource = "";
+  private pronunciationMerged: Record<string, string> = {};
+
   constructor(private readonly secrets: vscode.SecretStorage) {}
+
+  /** The user's `readAloud.pronunciation` value exactly as configured, without the built-in list. */
+  readUserPronunciation(): Record<string, string> {
+    return vscode.workspace.getConfiguration(SECTION).get("pronunciation", {});
+  }
+
+  /** Built-in list plus the user's entries. The merged object is reused until the setting changes. */
+  private pronunciation(user: Record<string, string>): Record<string, string> {
+    const source = JSON.stringify(user);
+    if (source !== this.pronunciationSource || Object.keys(this.pronunciationMerged).length === 0) {
+      this.pronunciationSource = source;
+      this.pronunciationMerged = mergePronunciation(user);
+    }
+    return this.pronunciationMerged;
+  }
 
   read(): ReadAloudSettings {
     const c = vscode.workspace.getConfiguration(SECTION);
@@ -49,7 +68,7 @@ export class SettingsStore {
       autoOpenReader: c.get("autoOpenReader", false),
       codeDefaultLevel: c.get("code.defaultLevel", "summary"),
       codeOtherLanguages: c.get("code.otherLanguages", "announce"),
-      pronunciation: c.get("pronunciation", {}),
+      pronunciation: this.pronunciation(c.get("pronunciation", {})),
       cacheMaxSizeMB: c.get("cache.maxSizeMB", 500)
     };
   }
